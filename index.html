@@ -519,6 +519,7 @@
       applyScale();
       // 크기를 바꾸면 공룡을 휴대폰 앞(바닥·책상 위)으로 다시 데려와요 — 멀리 두고 줄이면 사라진 것처럼 보이니까
       if (isAR()) mv.__bringFront = sizeMode === 'real' ? Math.max(2, cur.real * 0.6) : 0.7;
+      remember('크기 바꿈(' + sizeMode + ') 뒤 멈췄다면 이 기록이 보여요'); setTimeout(function(){ try { localStorage.removeItem('dinoLastError'); } catch (e) {} }, 8000);
     };
   });
 
@@ -786,6 +787,12 @@
   function closePicker(){ pw.classList.remove('open'); document.getElementById('pickToggle').classList.remove('on'); }
 
   document.addEventListener('pointerdown', function(){ Roar.unlock(); }, {once:true});
+  // 문제를 찾기 위한 기록: 오류가 나면 기억해 두었다가 다음에 열 때 알려 줘요
+  function remember(msg){ try { localStorage.setItem('dinoLastError', new Date().toLocaleTimeString() + ' ' + cur.id + ' ' + sizeMode + ' · ' + String(msg).slice(0, 120)); } catch (e) {} }
+  window.addEventListener('error', function(e){ remember(e.message || e); });
+  window.addEventListener('unhandledrejection', function(e){ remember(e.reason && e.reason.message || e.reason); });
+  try { var le = localStorage.getItem('dinoLastError'); if (le) { localStorage.removeItem('dinoLastError'); setTimeout(function(){ toast('지난번에 난 오류예요<br><small style="font-weight:400">' + le.replace(/[<>&]/g, '') + '</small>'); }, 1500); } } catch (e) {}
+
   // 글자를 꾹 눌렀을 때 복사·모두 선택·웹 검색·공유 메뉴가 뜨지 않게 (찍은 사진은 예외)
   document.addEventListener('contextmenu', function(e){ if (e.target.id !== 'shotImg') e.preventDefault(); });
   document.addEventListener('selectstart', function(e){ e.preventDefault(); });
