@@ -577,7 +577,7 @@
     if (!navigator.mediaDevices.enumerateDevices) return Promise.resolve(true);
     return navigator.mediaDevices.enumerateDevices().then(function(ds){ return ds.filter(function(d){ return d.kind === 'videoinput'; }).length > 1; }).catch(function(){ return true; });
   }
-  function openPhoto(face){
+  function openPhoto(face, tries){
     Roar.unlock();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('이 브라우저에서는 카메라를 쓸 수 없어요.'); return; }
     facing = face || (isMobile ? 'environment' : 'user');
@@ -587,7 +587,7 @@
       closePicker(); frame();
       hasTwoCams().then(function(two){ document.getElementById('flipBtn').style.visibility = two ? '' : 'hidden'; });
       toast('공룡을 손가락으로 돌리고,<br>두 손가락으로 옮기거나 키워 보세요');
-    }).catch(function(){ stopCam(); toast('카메라를 켜지 못했어요.<br>카메라 사용을 허용해 주세요.'); });
+    }).catch(function(){ stopCam(); if (tries > 1) { setTimeout(function(){ openPhoto(face, tries - 1); }, 500); return; } toast('카메라를 켜지 못했어요.<br>카메라 사용을 허용해 주세요.'); });
   }
   function closePhoto(){
     stopCam(); cam.srcObject = null;
@@ -598,9 +598,16 @@
   document.getElementById('photoClose').onclick = closePhoto;
   // AR 화면의 '셀카': AR을 끝내고 앞 카메라 사진 모드로 (AR은 뒤 카메라로만 돼서)
   var wantSelfie = false;
-  document.getElementById('arFlip').onclick = function(){ wantSelfie = true; mv.__exitAR = true; };
+  document.getElementById('arFlip').onclick = function(){
+    wantSelfie = true;
+    toast('앞 카메라로 바꾸는 중이에요');
+    // AR 오른쪽 위 X 버튼을 누른 것과 똑같이 AR 끝내기
+    var x = mv.shadowRoot && mv.shadowRoot.querySelector('.slot.exit-webxr-ar-button');
+    if (x) x.click(); else mv.__exitAR = true;
+    setTimeout(function(){ if (wantSelfie && isAR()) mv.__exitAR = true; }, 800);
+  };
   mv.addEventListener('ar-status', function(e){
-    if (e.detail.status === 'not-presenting' && wantSelfie) { wantSelfie = false; setTimeout(function(){ openPhoto('user'); }, 350); }
+    if (e.detail.status === 'not-presenting' && wantSelfie) { wantSelfie = false; setTimeout(function(){ openPhoto('user', 6); }, 500); }
   });
   document.getElementById('flipBtn').onclick = function(){
     // 앞 카메라에서 뒤로 바꿀 때 AR이 되는 기기면 AR로 돌아가요
