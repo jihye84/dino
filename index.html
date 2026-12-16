@@ -338,8 +338,10 @@
   document.getElementById('curThumb').src = 'thumbs/TRex.webp';
 
   function applyScale(){
-    var s = sizeMode === 'real' ? 1 : cur.desk / cur.real;   // 모델 파일은 실제 크기(m)로 맞춰 둠
-    mv.scale = s + ' ' + s + ' ' + s;
+    // 모델은 늘 책상 크기로 두고, AR의 진짜 크기는 AR 장면 전체를 키워서 보여 줘요(그림자도 함께 커지도록)
+    var s = cur.desk / cur.real;   // 모델 파일은 실제 크기(m)로 맞춰 둠
+    if (mv.scale !== s + ' ' + s + ' ' + s) mv.scale = s + ' ' + s + ' ' + s;
+    if (isAR()) mv.__arScale = sizeMode === 'real' ? cur.real / cur.desk : 1;
     var tip = document.getElementById('sizeTip');
     if (sizeMode === 'real') tip.textContent = '진짜 크기예요 · 뒤로 물러나서 보세요';
     else tip.textContent = '책상 크기예요 · 손가락 두 개로 크기를 바꿀 수 있어요';
