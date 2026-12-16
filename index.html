@@ -38,6 +38,9 @@
 <title>우리 교실 공룡 AR</title>
 <meta name="claude:search" content="움직이는 로우폴리 공룡 6종을 3D로 보고 휴대폰 AR로 교실 바닥이나 책상 위에 세워 보는 초등 수업용 웹앱입니다. 공룡을 고르고 가만히·걷기·달리기·점프 동작을 바꾸고, 울음소리를 듣고, 방향을 돌리고, 책상 크기와 진짜 크기를 오갈 수 있습니다. 교실 TV에서는 QR 코드로 휴대폰에 열 수 있습니다.">
 <meta name="theme-color" content="#cfe6dc">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script type="module" src="vendor/model-viewer.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <style>
@@ -671,13 +674,25 @@
     startCam().catch(function(){ facing = facing === 'user' ? 'environment' : 'user'; startCam(); toast('카메라를 바꾸지 못했어요.'); });
   };
 
+  // 카메라 셔터 "찰-칵": 날카로운 딸깍 두 번 + 짧은 금속 울림
   function shutterSound(){
     var c = Roar.ctx(); if (!c) return;
-    var t = c.currentTime + .01, len = c.sampleRate * .09, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
-    for (var i = 0; i < len; i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/len, 4);
-    var src = c.createBufferSource(); src.buffer = b;
-    var bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2500; bp.Q.value = .7;
-    var g = c.createGain(); g.gain.value = .8; src.connect(bp); bp.connect(g); g.connect(c.destination); src.start(t);
+    var out = c.createGain(); out.gain.value = .55; out.connect(c.destination);
+    function click(t, f, len, vol){
+      var n = Math.floor(c.sampleRate * len), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+      for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * .18));
+      var src = c.createBufferSource(); src.buffer = b;
+      var hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+      var bp = c.createBiquadFilter(); bp.type = 'peaking'; bp.frequency.value = f; bp.Q.value = 2.5; bp.gain.value = 12;
+      var g = c.createGain(); g.gain.value = vol;
+      src.connect(hp); hp.connect(bp); bp.connect(g); g.connect(out); src.start(t);
+      var o = c.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(f * .62, t);
+      var og = c.createGain(); og.gain.setValueAtTime(vol * .35, t); og.gain.exponentialRampToValueAtTime(.0005, t + .045);
+      o.connect(og); og.connect(out); o.start(t); o.stop(t + .05);
+    }
+    var t = c.currentTime + .005;
+    click(t, 5200, .022, 1);        // 찰
+    click(t + .085, 3800, .03, .8); // 칵
   }
   var shotURL = null, shotBlob = null;
   document.getElementById('shutter').onclick = function(){
