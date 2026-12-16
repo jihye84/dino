@@ -212,6 +212,8 @@
     background:rgba(15,20,18,.86);padding:max(env(safe-area-inset-top),12px) 12px max(env(safe-area-inset-bottom),12px)}
   #shotPop.open{display:flex}
   #shotImg{max-width:100%;min-height:0;flex:1 1 auto;object-fit:contain;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+  #shotClose{position:absolute;top:max(env(safe-area-inset-top),12px);right:12px;width:52px;height:52px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#1f2a24;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.3);z-index:1}
+  #shotClose svg{width:26px;height:26px}
   .shotBar{display:flex;gap:10px;width:min(100%,520px);flex:none}
   .shotBar .b{text-decoration:none;color:var(--ink);font-size:var(--fs)}
   .shotBar .b.on{color:#fff}
@@ -258,9 +260,10 @@
     <div id="toast" role="status" style="pointer-events:none !important;position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:30;display:none;max-width:86vw;padding:16px 20px;border-radius:16px;background:rgba(31,42,36,.92);color:#fff;font:600 16px/1.5 system-ui,sans-serif;text-align:center;white-space:nowrap"></div>
     <div id="flash"></div>
     <div id="shotPop" role="dialog" aria-label="찍은 사진">
+      <button id="shotClose" aria-label="돌아가기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <img id="shotImg" alt="찍은 공룡 사진">
       <div class="shotBar">
-        <button class="b" id="shotAgain">다시 찍기</button>
+        <button class="b" id="shotAgain"><span id="shotBackLabel">AR로 돌아가기</span></button>
         <button class="b" id="shotShare" hidden>보내기</button>
         <a class="b on" id="shotSave" download>저장하기</a>
       </div>
@@ -731,6 +734,7 @@
         var share = document.getElementById('shotShare');
         share.hidden = !(file && navigator.canShare && navigator.canShare({ files:[file] }));
         share.onclick = function(){ navigator.share({ files:[file] }).catch(function(){}); };
+        document.getElementById('shotBackLabel').textContent = isAR() ? 'AR로 돌아가기' : '카메라로 돌아가기';
         document.getElementById('shotPop').classList.add('open'); document.body.classList.add('shot');
       }, 'image/jpeg', .92);
   }
@@ -771,7 +775,9 @@
     g.drawImage(rgbaCanvas(d.fg, W, H, false, true), 0, 0);
     showShot(c);
   });
-  document.getElementById('shotAgain').onclick = function(){ document.getElementById('shotPop').classList.remove('open'); document.body.classList.remove('shot'); };
+  function closeShot(){ document.getElementById('shotPop').classList.remove('open'); document.body.classList.remove('shot'); }
+  document.getElementById('shotAgain').onclick = closeShot;
+  document.getElementById('shotClose').onclick = closeShot;
 
   /* ── 휴대폰: 공룡 고르기 서랍 ─────────────── */
   var pw = document.getElementById('pickerWrap');
