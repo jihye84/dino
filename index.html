@@ -123,6 +123,7 @@
     font-size:calc(var(--fs)*1.15);font-weight:700;line-height:1.5;background:rgba(217,87,43,.94);color:#fff;border:0;display:none;white-space:nowrap}
   model-viewer.too-close #closeHint{display:block}
   model-viewer.too-close #arHint{display:none !important}
+  #sizeTip.flash{background:#e3f3e9}
   #sizeTip{font-size:calc(var(--fs)*.85);color:var(--soft);text-align:center;padding:0 var(--gap);white-space:nowrap}
 
   /* 넓은 화면(교실 TV·전자칠판): 양옆 패널 */
@@ -252,6 +253,7 @@
         <div class="pair sz">
           <button class="b arOnly on" data-size="desk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 10h18M5 10v9M19 10v9"/><path d="M9 10V7l3-2 3 2v3"/></svg>책상 크기</button>
           <button class="b arOnly" data-size="real"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 21h18M6 21V8l5-5 3 4 4 1v13"/></svg>진짜 크기</button>
+          <button class="b arOnly" id="replaceBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>다시 놓기</button>
         </div>
         <button class="b noAr noPhoto" id="photoBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>사진</button>
         <button class="b photoOnly" id="flipBtn" aria-label="카메라 바꾸기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 12.5a3 3 0 0 1 5.5-1.5M15 14a3 3 0 0 1-5.5 1.5"/><path d="M14.5 9v2h-2M9.5 17v-2h2"/></svg>앞·뒤</button>
@@ -344,7 +346,7 @@
     if (isAR()) mv.__arScale = sizeMode === 'real' ? cur.real / cur.desk : 1;
     var tip = document.getElementById('sizeTip');
     if (sizeMode === 'real') tip.textContent = '진짜 크기예요 · 뒤로 물러나서 보세요';
-    else tip.textContent = '책상 크기예요 · 손가락 두 개로 크기를 바꿀 수 있어요';
+    else tip.textContent = '세우고 싶은 바닥·책상을 톡 누르면 그리로 가요';
   }
   applyScale();
 
@@ -527,6 +529,12 @@
   }
   setTimeout(updateArButton, 1500);
 
+  document.getElementById('replaceBtn').onclick = function(){
+    sizeMode = 'desk';
+    document.querySelectorAll('[data-size]').forEach(function(x){ x.classList.toggle('on', x.dataset.size === 'desk'); });
+    applyScale(); mv.__arScale = 1; mv.__bringFront = 0.7;
+  };
+  mv.addEventListener('ar-tap-place', function(){ var t = document.getElementById('sizeTip'); t.classList.add('flash'); setTimeout(function(){ t.classList.remove('flash'); }, 600); });
   mv.addEventListener('ar-too-close', function(e){ mv.classList.toggle('too-close', !!(e.detail && e.detail.inside) && isAR()); });
   mv.addEventListener('ar-status', function(e){
     if (e.detail.status === 'not-presenting') mv.classList.remove('too-close');
