@@ -52,7 +52,8 @@
     --radius:clamp(14px,2vmin,22px);
     --fs:clamp(13px,1.9vmin,20px);
   }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #shotImg{-webkit-touch-callout:default}   /* 찍은 사진은 꾹 눌러 저장할 수 있게 */
   html,body{margin:0;height:100%;overflow:hidden;background:#cfe6dc;color:var(--ink);
     font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
     overscroll-behavior:none;-webkit-user-select:none;user-select:none}
@@ -785,6 +786,9 @@
   function closePicker(){ pw.classList.remove('open'); document.getElementById('pickToggle').classList.remove('on'); }
 
   document.addEventListener('pointerdown', function(){ Roar.unlock(); }, {once:true});
+  // 글자를 꾹 눌렀을 때 복사·모두 선택·웹 검색·공유 메뉴가 뜨지 않게 (찍은 사진은 예외)
+  document.addEventListener('contextmenu', function(e){ if (e.target.id !== 'shotImg') e.preventDefault(); });
+  document.addEventListener('selectstart', function(e){ e.preventDefault(); });
 
   /* ── 공룡 울음소리 만들기 (Web Audio로 직접 합성 — 저작권 걱정 없음) ── */
   var Roar = (function(){
