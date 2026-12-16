@@ -196,6 +196,9 @@
   body.photo #credit, body.photo #info span{display:none}
   #shutter{flex:none;width:calc(var(--btn)*1.25);height:calc(var(--btn)*1.25);border-radius:50%;border:4px solid #fff;
     background:rgba(255,255,255,.25);padding:0;align-items:center;justify-content:center;align-self:center;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+  #placeHint{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);padding:14px 20px;text-align:center;font-size:var(--fs);font-weight:700;line-height:1.5;white-space:nowrap;pointer-events:none !important}
+  #placeHint[hidden]{display:none}
+  #shutter:disabled{opacity:.4}
   #shutter span{width:76%;height:76%;border-radius:50%;background:#fff;display:block;transition:transform .1s}
   #shutter:active span{transform:scale(.85)}
   @media (min-aspect-ratio:1601/1000) and (min-width:1200px){ #dock #shutter{width:calc(var(--btn)*1.4);height:calc(var(--btn)*1.4)} }
@@ -243,11 +246,12 @@
 
 
     <div id="closeHint" class="card" role="status">너무 가까워요!<br>휴대폰을 조금 뒤로 빼 보세요</div>
+    <div id="placeHint" class="card" hidden>공룡을 세울 바닥이나 책상을<br>손가락으로 톡 눌러 주세요</div>
     <div id="arHint" class="card arOnly">바닥이나 책상을 비추면서<br>휴대폰을 천천히 움직여 보세요</div>
 
     <button id="arShutter" class="arOnly" aria-label="사진 찍기"><span></span></button>
     <button id="arFlip" class="arOnly" aria-label="앞 카메라로 바꾸기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 12.5a3 3 0 0 1 5.5-1.5M15 14a3 3 0 0 1-5.5 1.5"/><path d="M14.5 9v2h-2M9.5 17v-2h2"/></svg><b>셀카</b></button>
-    <div id="toast" role="status" style="position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:30;display:none;max-width:86vw;padding:16px 20px;border-radius:16px;background:rgba(31,42,36,.92);color:#fff;font:600 16px/1.5 system-ui,sans-serif;text-align:center;white-space:nowrap"></div>
+    <div id="toast" role="status" style="pointer-events:none !important;position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:30;display:none;max-width:86vw;padding:16px 20px;border-radius:16px;background:rgba(31,42,36,.92);color:#fff;font:600 16px/1.5 system-ui,sans-serif;text-align:center;white-space:nowrap"></div>
     <div id="flash"></div>
     <div id="shotPop" role="dialog" aria-label="찍은 사진">
       <img id="shotImg" alt="찍은 공룡 사진">
@@ -367,7 +371,7 @@
   /* 조작판에 가리지 않게 공룡을 빈 곳 가운데에 맞추기 (AR 밖에서만) */
   var framing = 0;
   function frame(){
-    if (isAR()) return;
+    if (isAR() || (document.body.classList.contains('photo') && photoPlaced)) return;
     var my = ++framing;
     mv.cameraTarget = 'auto auto auto';
     var o = mv.getCameraOrbit();
@@ -475,8 +479,8 @@
     var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     if (moved < 8 && Date.now() - down.t < 500) {
       var r = mv.getBoundingClientRect();
-      var hit = mv.positionAndNormalFromPoint(e.clientX - r.left, e.clientY - r.top);
-      if (hit) doRoar();
+      if (document.body.classList.contains('photo')) placeAt(e.clientX - r.left, e.clientY - r.top);   // 셀카에선 누른 곳에 세우기
+      else if (mv.positionAndNormalFromPoint(e.clientX - r.left, e.clientY - r.top)) doRoar();
     }
     down = null;
   });
@@ -577,6 +581,41 @@
     if (!navigator.mediaDevices.enumerateDevices) return Promise.resolve(true);
     return navigator.mediaDevices.enumerateDevices().then(function(ds){ return ds.filter(function(d){ return d.kind === 'videoinput'; }).length > 1; }).catch(function(){ return true; });
   }
+  // 셀카(앞 카메라)에는 바닥 인식이 없어서, 세울 곳을 직접 눌러 정해요.
+  // 화면 아래쪽을 누를수록 가까운 곳이라 공룡이 크게 서요.
+  var photoPlaced = null, base = null;
+  function showDino(on){   // 공룡 그림(캔버스)만 숨기거나 보이기 — 조작판은 그대로
+    if (!mv.shadowRoot) return;
+    mv.shadowRoot.querySelectorAll('canvas').forEach(function(c){ c.style.visibility = on ? '' : 'hidden'; });
+  }
+  function measureBase(cb){
+    mv.cameraTarget = 'auto auto auto';
+    var o = mv.getCameraOrbit();
+    mv.cameraOrbit = o.theta + 'rad ' + (78 * Math.PI / 180) + 'rad auto';
+    mv.jumpCameraToGoal();
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      var orb = mv.getCameraOrbit(); base = { r: orb.radius, th: orb.theta, ph: orb.phi }; cb && cb();
+    }); });
+  }
+  function placeAt(px, py){
+    if (!base) return;
+    var W = mv.clientWidth, H = mv.clientHeight;
+    var k = 0.5 + 1.1 * Math.max(0, Math.min(1, py / H));       // 아래쪽일수록 크게
+    var r = base.r / k;
+    var fov = mv.getFieldOfView() * Math.PI / 180, wpp = 2 * r * Math.tan(fov / 2) / H;
+    var ox = px - W / 2, oy = py - H / 2;
+    var rx = Math.cos(base.th), rz = -Math.sin(base.th);
+    // 공룡 발(원점)이 누른 자리에 오도록 카메라가 보는 곳을 옮겨요
+    var tx = -rx * ox * wpp, tz = -rz * ox * wpp, ty = oy * wpp / Math.sin(base.ph);
+    mv.cameraTarget = tx + 'm ' + ty + 'm ' + tz + 'm';
+    mv.cameraOrbit = base.th + 'rad ' + base.ph + 'rad ' + r + 'm';
+    mv.jumpCameraToGoal();
+    showDino(true);
+    if (!photoPlaced) toast('다른 곳을 누르면 공룡이 옮겨 가요<br>두 손가락으로 크기를 바꿔요');
+    photoPlaced = true;
+    document.getElementById('placeHint').hidden = true;
+    document.getElementById('shutter').disabled = false;
+  }
   function openPhoto(face, tries){
     Roar.unlock();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('이 브라우저에서는 카메라를 쓸 수 없어요.'); return; }
@@ -585,15 +624,23 @@
     startCam().then(function(){ clearTimeout(slow);
       document.body.classList.add('photo');
       mv.removeAttribute('disable-pan');
-      closePicker(); frame();
+      closePicker();
+      // 공룡 놓기부터: 처음엔 공룡을 숨기고 세울 곳을 누르게 해요
+      photoPlaced = false;
+      showDino(false);
+      document.getElementById('placeHint').hidden = false;
+      document.getElementById('shutter').disabled = true;
+      measureBase();
       hasTwoCams().then(function(two){ document.getElementById('flipBtn').style.visibility = two ? '' : 'hidden'; });
-      toast('공룡을 손가락으로 돌리고,<br>두 손가락으로 옮기거나 키워 보세요');
     }).catch(function(){ clearTimeout(slow); stopCam(); if (tries > 1) { setTimeout(function(){ openPhoto(face, tries - 1); }, 500); return; } toast('카메라를 켜지 못했어요.<br>카메라 사용을 허용해 주세요.'); });
   }
   function closePhoto(){
     stopCam(); cam.srcObject = null;
     document.body.classList.remove('photo');
     mv.setAttribute('disable-pan', '');
+    photoPlaced = null;
+    showDino(true);
+    document.getElementById('placeHint').hidden = true;
     frame();
   }
   document.getElementById('photoClose').onclick = closePhoto;
