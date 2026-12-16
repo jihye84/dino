@@ -644,6 +644,7 @@
   document.getElementById('arShutter').onclick = function(){
     Roar.unlock(); shutterSound();
     var fl = document.getElementById('flash'); fl.classList.add('on'); setTimeout(function(){ fl.classList.remove('on'); }, 60);
+    mv.__captureSize = [Math.round(innerWidth * Math.min(3, devicePixelRatio || 1)), Math.round(innerHeight * Math.min(3, devicePixelRatio || 1))];
     mv.__capture = true;
   };
   function rgbaCanvas(px, w, h, opaque, unpremul){
@@ -658,7 +659,7 @@
   }
   mv.addEventListener('ar-capture', function(e){
     var d = e.detail || {};
-    if (d.error || !d.fg) { toast('사진을 만들지 못했어요.'); return; }
+    if (d.error || !d.fg) { toast('사진을 만들지 못했어요.<br><small style="font-weight:400;opacity:.7">' + String(d.error || 'no image').replace(/[<>&]/g, '').slice(0, 60) + '</small>'); return; }
     var W = d.w, H = d.h, c = document.createElement('canvas'); c.width = W; c.height = H;
     var g = c.getContext('2d');
     // WebGL에서 읽은 그림은 위아래가 뒤집혀 있어서 다시 뒤집어요
@@ -670,7 +671,7 @@
     } else {
       var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#bcdccb'); gr.addColorStop(1, '#f4fbf6');
       g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      toast('이 휴대폰은 AR 사진에<br>카메라 화면을 담지 못해서<br>공룡만 찍혔어요.');
+      toast('이 휴대폰은 AR 사진에<br>카메라 화면을 담지 못해서<br>공룡만 찍혔어요.<br><small style="font-weight:400;opacity:.7">' + String(d.camErr || '').replace(/[<>&]/g, '').slice(0, 60) + '</small>');
     }
     g.drawImage(rgbaCanvas(d.fg, W, H, false, true), 0, 0);
     showShot(c);
