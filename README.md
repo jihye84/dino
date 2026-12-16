@@ -42,4 +42,5 @@
 - @google/model-viewer 4.4.0 — Apache License 2.0
 - qrcode-generator 2.0.4 (Kazuhiko Arase) — MIT License
 - 울음소리 — 녹음 파일 없이 Web Audio로 직접 합성 (저작권 없음)
+- 셔터 소리(`shutter.mp3`) — Android Open Source Project의 `camera_click.ogg` (frameworks/base/data/sounds), Apache License 2.0 — 소리 크기만 키워 mp3로 바꿨어요
 - 몸길이는 널리 알려진 어림값입니다. 벨로키랍토르 모델은 영화 속 모습처럼 깃털이 없지만, 실제로는 깃털이 있었다고 알려져 있어요.

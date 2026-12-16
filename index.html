@@ -684,26 +684,22 @@
     startCam().catch(function(){ facing = facing === 'user' ? 'environment' : 'user'; startCam(); toast('카메라를 바꾸지 못했어요.'); });
   };
 
-  // 카메라 셔터 "찰-칵": 날카로운 딸깍 두 번 + 짧은 금속 울림
-  function shutterSound(){
-    var c = Roar.ctx(); if (!c) return;
-    var out = c.createGain(); out.gain.value = .4; out.connect(c.destination);
-    function click(t, f, len, vol){
-      var n = Math.floor(c.sampleRate * len), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
-      for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * .18));
-      var src = c.createBufferSource(); src.buffer = b;
-      var hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
-      var bp = c.createBiquadFilter(); bp.type = 'peaking'; bp.frequency.value = f; bp.Q.value = 2.5; bp.gain.value = 12;
-      var g = c.createGain(); g.gain.value = vol;
-      src.connect(hp); hp.connect(bp); bp.connect(g); g.connect(out); src.start(t);
-      var o = c.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(f * .62, t);
-      var og = c.createGain(); og.gain.setValueAtTime(vol * .35, t); og.gain.exponentialRampToValueAtTime(.0005, t + .045);
-      o.connect(og); og.connect(out); o.start(t); o.stop(t + .05);
-    }
-    var t = c.currentTime + .005;
-    click(t, 5200, .022, 1);        // 찰
-    click(t + .085, 3800, .03, .8); // 칵
+  // 카메라 셔터 소리: 안드로이드 기본 카메라 '찰칵' 소리(AOSP, Apache 2.0) — shutter.mp3
+  var shutterBuf = null, shutterLoading = false;
+  function loadShutter(){
+    var c = Roar.ctx(); if (!c || shutterBuf || shutterLoading) return;
+    shutterLoading = true;
+    fetch('shutter.mp3').then(function(r){ return r.arrayBuffer(); })
+      .then(function(a){ return new Promise(function(ok, no){ c.decodeAudioData(a, ok, no); }); })
+      .then(function(b){ shutterBuf = b; }).catch(function(){ shutterLoading = false; });
   }
+  function shutterSound(){
+    var c = Roar.ctx();
+    if (c && shutterBuf) { var s = c.createBufferSource(); s.buffer = shutterBuf; s.connect(c.destination); s.start(); return; }
+    try { var au = new Audio('shutter.mp3'); au.play().catch(function(){}); } catch (e) {}
+    loadShutter();
+  }
+  document.addEventListener('pointerdown', function(){ Roar.unlock(); loadShutter(); }, {once:true});
   var shotURL = null, shotBlob = null;
   document.getElementById('shutter').onclick = function(){
     if (!cam.videoWidth) return;
