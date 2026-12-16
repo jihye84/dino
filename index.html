@@ -183,11 +183,36 @@
   #credit{position:fixed;right:6px;bottom:2px;font-size:10px;color:rgba(31,42,36,.45);z-index:1;pointer-events:none}
   @media (min-aspect-ratio:1601/1000) and (min-width:1200px){ #credit{bottom:4px} }
   @media (max-width:699px){ #credit{bottom:auto;right:auto;left:12px;top:calc(env(safe-area-inset-top) + 64px);max-width:70vw;line-height:1.3} }
+
+  /* ── 사진 모드 ── */
+  #cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;display:none;background:#000}
+  #cam.mirror{transform:scaleX(-1)}
+  body.photo #cam{display:block}
+  body.photo model-viewer{background:transparent}
+  .photoOnly{display:none !important}
+  body.photo .photoOnly{display:flex !important}
+  body.photo .noPhoto{display:none !important}
+  body.photo #credit, body.photo #info span{display:none}
+  #shutter{flex:none;width:calc(var(--btn)*1.25);height:calc(var(--btn)*1.25);border-radius:50%;border:4px solid #fff;
+    background:rgba(255,255,255,.25);padding:0;align-items:center;justify-content:center;align-self:center;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+  #shutter span{width:76%;height:76%;border-radius:50%;background:#fff;display:block;transition:transform .1s}
+  #shutter:active span{transform:scale(.85)}
+  @media (min-aspect-ratio:1601/1000) and (min-width:1200px){ #dock #shutter{width:calc(var(--btn)*1.4);height:calc(var(--btn)*1.4)} }
+  #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:25;transition:opacity .35s}
+  #flash.on{opacity:.9;transition:none}
+  #shotPop{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+    background:rgba(15,20,18,.86);padding:max(env(safe-area-inset-top),12px) 12px max(env(safe-area-inset-bottom),12px)}
+  #shotPop.open{display:flex}
+  #shotImg{max-width:100%;min-height:0;flex:1 1 auto;object-fit:contain;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+  .shotBar{display:flex;gap:10px;width:min(100%,520px);flex:none}
+  .shotBar .b{text-decoration:none;color:var(--ink);font-size:var(--fs)}
+  .shotBar .b.on{color:#fff}
   @media (prefers-reduced-motion:reduce){ .b,.dino{transition:none} }
 </style>
 </head>
 <body>
 
+<video id="cam" playsinline muted autoplay></video>
 <model-viewer id="mv"
   src="models/TRex.glb" alt="움직이는 공룡 3D 모델"
   ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="auto"
@@ -228,7 +253,11 @@
           <button class="b arOnly on" data-size="desk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 10h18M5 10v9M19 10v9"/><path d="M9 10V7l3-2 3 2v3"/></svg>책상 크기</button>
           <button class="b arOnly" data-size="real"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 21h18M6 21V8l5-5 3 4 4 1v13"/></svg>진짜 크기</button>
         </div>
-        <button class="b ar noAr" id="arBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9z"/><path d="M12 11l8-4.5M12 11v9M12 11L4 6.5"/></svg><span id="arLabel">AR로 보기</span></button>
+        <button class="b noAr noPhoto" id="photoBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>사진</button>
+        <button class="b photoOnly" id="flipBtn" aria-label="카메라 바꾸기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 12.5a3 3 0 0 1 5.5-1.5M15 14a3 3 0 0 1-5.5 1.5"/><path d="M14.5 9v2h-2M9.5 17v-2h2"/></svg>앞·뒤</button>
+        <button class="photoOnly" id="shutter" aria-label="사진 찍기"><span></span></button>
+        <button class="b photoOnly" id="photoClose" aria-label="사진 모드 끝내기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>끝내기</button>
+        <button class="b ar noAr noPhoto" id="arBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9z"/><path d="M12 11l8-4.5M12 11v9M12 11L4 6.5"/></svg><span id="arLabel">AR로 보기</span></button>
       </div>
       <div id="sizeTip" class="arOnly card" style="padding:6px 12px"></div>
     </div>
@@ -242,7 +271,16 @@
     <small id="qrUrl"></small>
   </div>
 </div>
-<div id="toast" role="status" style="position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:30;display:none;max-width:86vw;padding:16px 20px;border-radius:16px;background:rgba(31,42,36,.92);color:#fff;font:600 16px/1.5 system-ui,sans-serif;text-align:center"></div>
+<div id="toast" role="status" style="position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:30;display:none;max-width:86vw;padding:16px 20px;border-radius:16px;background:rgba(31,42,36,.92);color:#fff;font:600 16px/1.5 system-ui,sans-serif;text-align:center;white-space:nowrap"></div>
+<div id="flash"></div>
+<div id="shotPop" role="dialog" aria-label="찍은 사진">
+  <img id="shotImg" alt="찍은 공룡 사진">
+  <div class="shotBar">
+    <button class="b" id="shotAgain">다시 찍기</button>
+    <button class="b" id="shotShare" hidden>보내기</button>
+    <a class="b on" id="shotSave" download>저장하기</a>
+  </div>
+</div>
 <div id="credit">공룡 모델(CC BY 4.0): LasquetiSpice · Ferocious Industries · Paleo Modelist · Zinaida.Kovrova</div>
 
 <script>
@@ -495,6 +533,91 @@
   });
 
   var tt; function toast(h){ var t = document.getElementById('toast'); t.innerHTML = h; t.style.display = 'block'; clearTimeout(tt); tt = setTimeout(function(){ t.style.display = 'none'; }, 4000); }
+
+
+  /* ── 사진 모드: 카메라 화면 위에 공룡을 올려 찍기 (앞·뒤 카메라) ── */
+  var cam = document.getElementById('cam'), stream = null, facing = 'environment';
+  function stopCam(){ if (stream) { stream.getTracks().forEach(function(t){ t.stop(); }); stream = null; } }
+  function startCam(){
+    stopCam();
+    return navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:{ ideal: facing }, width:{ ideal:1920 }, height:{ ideal:1080 } } })
+      .then(function(st){
+        stream = st; cam.srcObject = st;
+        var set = st.getVideoTracks()[0].getSettings ? st.getVideoTracks()[0].getSettings() : {};
+        var front = set.facingMode ? set.facingMode === 'user' : facing === 'user';
+        cam.classList.toggle('mirror', front);
+        return cam.play();
+      });
+  }
+  function hasTwoCams(){
+    if (!navigator.mediaDevices.enumerateDevices) return Promise.resolve(true);
+    return navigator.mediaDevices.enumerateDevices().then(function(ds){ return ds.filter(function(d){ return d.kind === 'videoinput'; }).length > 1; }).catch(function(){ return true; });
+  }
+  function openPhoto(){
+    Roar.unlock();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('이 브라우저에서는 카메라를 쓸 수 없어요.'); return; }
+    facing = isMobile ? 'environment' : 'user';
+    startCam().then(function(){
+      document.body.classList.add('photo');
+      mv.removeAttribute('disable-pan');
+      closePicker(); frame();
+      hasTwoCams().then(function(two){ document.getElementById('flipBtn').style.visibility = two ? '' : 'hidden'; });
+      toast('공룡을 손가락으로 돌리고,<br>두 손가락으로 옮기거나 키워 보세요');
+    }).catch(function(){ stopCam(); toast('카메라를 켜지 못했어요.<br>카메라 사용을 허용해 주세요.'); });
+  }
+  function closePhoto(){
+    stopCam(); cam.srcObject = null;
+    document.body.classList.remove('photo');
+    mv.setAttribute('disable-pan', '');
+    frame();
+  }
+  document.getElementById('photoBtn').onclick = openPhoto;
+  document.getElementById('photoClose').onclick = closePhoto;
+  document.getElementById('flipBtn').onclick = function(){
+    facing = facing === 'user' ? 'environment' : 'user';
+    startCam().catch(function(){ facing = facing === 'user' ? 'environment' : 'user'; startCam(); toast('카메라를 바꾸지 못했어요.'); });
+  };
+
+  function shutterSound(){
+    var c = Roar.ctx(); if (!c) return;
+    var t = c.currentTime + .01, len = c.sampleRate * .09, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/len, 4);
+    var src = c.createBufferSource(); src.buffer = b;
+    var bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2500; bp.Q.value = .7;
+    var g = c.createGain(); g.gain.value = .8; src.connect(bp); bp.connect(g); g.connect(c.destination); src.start(t);
+  }
+  var shotURL = null, shotBlob = null;
+  document.getElementById('shutter').onclick = function(){
+    if (!cam.videoWidth) return;
+    Roar.unlock(); shutterSound();
+    var fl = document.getElementById('flash'); fl.classList.add('on'); setTimeout(function(){ fl.classList.remove('on'); }, 60);
+    var W = innerWidth, H = innerHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
+    var c = document.createElement('canvas'); c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+    var g = c.getContext('2d');
+    var vw = cam.videoWidth, vh = cam.videoHeight, k = Math.max(c.width / vw, c.height / vh), dw = vw * k, dh = vh * k;
+    g.save();
+    if (cam.classList.contains('mirror')) { g.translate(c.width, 0); g.scale(-1, 1); }
+    g.drawImage(cam, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
+    g.restore();
+    mv.toBlob({ mimeType:'image/png', idealAspect:false }).then(function(b){ return createImageBitmap(b); }).then(function(img){
+      g.drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(function(blob){
+        shotBlob = blob;
+        if (shotURL) URL.revokeObjectURL(shotURL);
+        shotURL = URL.createObjectURL(blob);
+        var now = new Date(), p = function(n){ return (n < 10 ? '0' : '') + n; };
+        var name = '공룡사진-' + now.getFullYear() + p(now.getMonth()+1) + p(now.getDate()) + '-' + p(now.getHours()) + p(now.getMinutes()) + p(now.getSeconds()) + '.jpg';
+        document.getElementById('shotImg').src = shotURL;
+        var a = document.getElementById('shotSave'); a.href = shotURL; a.download = name;
+        var file = null; try { file = new File([blob], name, { type:'image/jpeg' }); } catch (e) {}
+        var share = document.getElementById('shotShare');
+        share.hidden = !(file && navigator.canShare && navigator.canShare({ files:[file] }));
+        share.onclick = function(){ navigator.share({ files:[file] }).catch(function(){}); };
+        document.getElementById('shotPop').classList.add('open');
+      }, 'image/jpeg', .92);
+    }).catch(function(){ toast('사진을 만들지 못했어요.'); });
+  };
+  document.getElementById('shotAgain').onclick = function(){ document.getElementById('shotPop').classList.remove('open'); };
 
   /* ── 휴대폰: 공룡 고르기 서랍 ─────────────── */
   var pw = document.getElementById('pickerWrap');
