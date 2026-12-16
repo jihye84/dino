@@ -121,7 +121,8 @@
 
   #arHint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:14px 20px;text-align:center;
     font-size:var(--fs);font-weight:600;line-height:1.5;max-width:86vw}
-  model-viewer[ar-status="object-placed"] #arHint{display:none !important}
+  model-viewer[ar-status="object-placed"] #arHint, model-viewer.hint-done #arHint{display:none !important}
+  #arHint{white-space:nowrap}
   #closeHint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:16px 22px;text-align:center;
     font-size:calc(var(--fs)*1.15);font-weight:700;line-height:1.5;background:rgba(217,87,43,.94);color:#fff;border:0;display:none;white-space:nowrap}
   model-viewer.too-close #closeHint{display:block}
@@ -555,6 +556,15 @@
     document.querySelectorAll('[data-size]').forEach(function(x){ x.classList.toggle('on', x.dataset.size === 'desk'); });
     applyScale(); mv.__arScale = 1; mv.__bringFront = 0.7;
   };
+  // 안내 카드는 공룡이 자리를 잡거나, 화면을 누르거나, 6초가 지나면 사라져요
+  var hintT = null;
+  mv.addEventListener('ar-status', function(e){
+    if (e.detail.status === 'session-started') { mv.classList.remove('hint-done'); clearTimeout(hintT); hintT = setTimeout(function(){ mv.classList.add('hint-done'); }, 6000); }
+    if (e.detail.status === 'object-placed' || e.detail.status === 'not-presenting') { clearTimeout(hintT); mv.classList.add('hint-done'); }
+  });
+  document.getElementById('dock').addEventListener('click', function(){ if (isAR()) mv.classList.add('hint-done'); });
+  mv.addEventListener('ar-tap-place', function(){ mv.classList.add('hint-done'); });
+  ['arShutter','arFlip'].forEach(function(id){ document.getElementById(id).addEventListener('click', function(){ mv.classList.add('hint-done'); }); });
   mv.addEventListener('ar-tap-place', function(){ var t = document.getElementById('sizeTip'); t.classList.add('flash'); setTimeout(function(){ t.classList.remove('flash'); }, 600); });
   mv.addEventListener('ar-too-close', function(e){ mv.classList.toggle('too-close', !!(e.detail && e.detail.inside) && isAR()); });
   mv.addEventListener('ar-status', function(e){
