@@ -183,12 +183,12 @@
 <body>
 
 <model-viewer id="mv"
-  src="models/TRex.glb" alt="움직이는 공룡 3D 모델"
+  src="models/TRexHD.glb" alt="움직이는 공룡 3D 모델"
   ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="auto"
   camera-controls disable-pan touch-action="none" interaction-prompt="none"
   camera-orbit="-35deg 76deg auto" min-camera-orbit="auto 20deg auto" max-camera-orbit="auto 92deg auto"
   shadow-intensity="1" shadow-softness="0.7" exposure="1.05"
-  animation-name="TRex_Idle" animation-crossfade-duration="350" autoplay>
+  animation-name="idle" animation-crossfade-duration="350" autoplay>
 
   <button slot="ar-button" hidden></button>
   <div slot="ar-prompt" hidden></div>
@@ -204,10 +204,10 @@
 
       <div class="row card" id="actRow">
         <button class="b" id="pickToggle" aria-label="공룡 고르기"><img id="curThumb" alt="" style="width:calc(var(--btn)*.62);height:calc(var(--btn)*.62);object-fit:contain"><span>공룡</span></button>
-        <button class="b on" data-move="Idle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2"/><path d="M12 8v7M9 21l3-6 3 6M8 11h8"/></svg>가만히</button>
-        <button class="b" data-move="Walk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="13" cy="4.5" r="2"/><path d="M12 8l-2 6 3 2 1 5M10 14l-3 7M12 8l4 4 3 0M10 10l-3 2"/></svg>걷기</button>
-        <button class="b" data-move="Run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="15" cy="4" r="2"/><path d="M13 8l-4 5 4 3-2 5M9 13l-5 2M13 8l3 4h4M11 8H7L5 11"/></svg>달리기</button>
-        <button class="b" data-once="Jump"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="3.5" r="2"/><path d="M12 6.5v6M8 8l4 2 4-2M9 17l3-4.5 3 4.5M5 21h14"/></svg>점프</button>
+        <button class="b mvb on" data-i="0"></button>
+        <button class="b mvb" data-i="1"></button>
+        <button class="b mvb" data-i="2"></button>
+        <button class="b mvb" data-i="3"></button>
         <span class="sep"></span>
         <button class="b roar" id="roarBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/></svg>울음소리</button>
       </div>
@@ -236,23 +236,39 @@
   </div>
 </div>
 <div id="toast" role="status" style="position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:30;display:none;max-width:86vw;padding:16px 20px;border-radius:16px;background:rgba(31,42,36,.92);color:#fff;font:600 16px/1.5 system-ui,sans-serif;text-align:center"></div>
-<div id="credit">공룡 모델: Quaternius (CC0)</div>
+<div id="credit">공룡 모델: Quaternius (CC0) · 티라노사우루스: LasquetiSpice (CC BY 4.0)</div>
 
 <script>
 (function(){
   /* ── 공룡 자료 ─────────────────────────────── */
   // real: 실제 몸길이(m, 대략) — 모델 파일도 이 크기로 맞춰 둠, desk: 책상에 놓을 때 몸길이(m)
+  var ICON = {
+    idle:'<circle cx="12" cy="5" r="2"/><path d="M12 8v7M9 21l3-6 3 6M8 11h8"/>',
+    walk:'<circle cx="13" cy="4.5" r="2"/><path d="M12 8l-2 6 3 2 1 5M10 14l-3 7M12 8l4 4 3 0M10 10l-3 2"/>',
+    run:'<circle cx="15" cy="4" r="2"/><path d="M13 8l-4 5 4 3-2 5M9 13l-5 2M13 8l3 4h4M11 8H7L5 11"/>',
+    jump:'<circle cx="12" cy="3.5" r="2"/><path d="M12 6.5v6M8 8l4 2 4-2M9 17l3-4.5 3 4.5M5 21h14"/>',
+    bite:'<path d="M3 8l4 4 4-4 4 4 4-4 2 2M3 16l4-4 4 4 4-4 4 4 2-2"/>',
+    tail:'<path d="M3 17c5 0 7-3 9-7s5-6 9-6"/><path d="M17 2l4 2-2 4"/>'
+  };
+  // 저해상도 공룡(Quaternius) 공통 동작
+  function basic(id){ return {
+    moves:[{k:'idle',label:'가만히',clip:id+'_Idle'},{k:'walk',label:'걷기',clip:id+'_Walk'},{k:'run',label:'달리기',clip:id+'_Run'},{k:'jump',label:'점프',clip:id+'_Jump',once:true}],
+    roar:{clip:id+'_Attack', once:true, delay:0} }; }
+  function dino(o){ var b = basic(o.id); for (var k in b) if (!(k in o)) o[k] = b[k]; o.file = o.file || o.id; return o; }
+  // real: 실제 몸길이(m, 대략) — 모델 파일도 이 크기로 맞춰 둠, desk: 책상에 놓을 때 몸길이(m)
   var DINOS = [
-    {id:'TRex',            name:'티라노사우루스',     short:'티라노',   fact:'고기를 먹어요 · 몸길이 약 12m',  len:31.03, real:12,  desk:0.40, voice:'trex'},
-    {id:'Triceratops',     name:'트리케라톱스',       short:'트리케라', fact:'풀을 먹어요 · 몸길이 약 9m',    len:20.30, real:9,   desk:0.34, voice:'trice'},
-    {id:'Stegosaurus',     name:'스테고사우루스',     short:'스테고',   fact:'풀을 먹어요 · 몸길이 약 9m',    len:23.10, real:9,   desk:0.34, voice:'stego'},
-    {id:'Velociraptor',    name:'벨로키랍토르',       short:'랍토르',   fact:'고기를 먹어요 · 몸길이 약 2m',  len:13.30, real:2,   desk:0.24, voice:'raptor'},
-    {id:'Apatosaurus',     name:'아파토사우루스',     short:'아파토',   fact:'풀을 먹어요 · 몸길이 약 22m',   len:49.70, real:22,  desk:0.50, voice:'apato'},
-    {id:'Parasaurolophus', name:'파라사우롤로푸스',   short:'파라사우', fact:'풀을 먹어요 · 몸길이 약 9.5m',  len:12.50, real:9.5, desk:0.34, voice:'para'}
+    dino({id:'TRex', file:'TRexHD', name:'티라노사우루스', short:'티라노', fact:'고기를 먹어요 · 몸길이 약 12m', real:12, desk:0.40, voice:'trex',
+      moves:[{k:'idle',label:'가만히',clip:'idle'},{k:'run',label:'달리기',clip:'run'},{k:'bite',label:'물기',clip:'bite_short',once:true},{k:'tail',label:'꼬리 치기',clip:'attack_tail',once:true}],
+      roar:{clip:'roar_short', once:true, delay:0.45}}),
+    dino({id:'Triceratops',     name:'트리케라톱스',       short:'트리케라', fact:'풀을 먹어요 · 몸길이 약 9m',    real:9,   desk:0.34, voice:'trice'}),
+    dino({id:'Stegosaurus',     name:'스테고사우루스',     short:'스테고',   fact:'풀을 먹어요 · 몸길이 약 9m',    real:9,   desk:0.34, voice:'stego'}),
+    dino({id:'Velociraptor',    name:'벨로키랍토르',       short:'랍토르',   fact:'고기를 먹어요 · 몸길이 약 2m',  real:2,   desk:0.24, voice:'raptor'}),
+    dino({id:'Apatosaurus',     name:'아파토사우루스',     short:'아파토',   fact:'풀을 먹어요 · 몸길이 약 22m',   real:22,  desk:0.50, voice:'apato'}),
+    dino({id:'Parasaurolophus', name:'파라사우롤로푸스',   short:'파라사우', fact:'풀을 먹어요 · 몸길이 약 9.5m',  real:9.5, desk:0.34, voice:'para'})
   ];
 
   var mv = document.getElementById('mv');
-  var cur = DINOS[0], move = 'Idle', sizeMode = 'desk', yaw = 0, oneShot = false;
+  var cur = DINOS[0], moveKey = 'idle', sizeMode = 'desk', yaw = 0, oneShot = false;
   var reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ── 공룡 고르기 버튼 만들기 ─────────────────── */
@@ -312,50 +328,65 @@
   }
   var rsz; addEventListener('resize', function(){ clearTimeout(rsz); rsz = setTimeout(frame, 150); });
 
+  function loopMove(){ // 지금 고른 반복 동작 (없으면 가만히)
+    var m = cur.moves.filter(function(x){ return x.k === moveKey && !x.once; })[0];
+    return m || cur.moves[0];
+  }
+  function renderMoves(){
+    var lm = loopMove();
+    document.querySelectorAll('.mvb').forEach(function(b){
+      var m = cur.moves[+b.dataset.i];
+      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICON[m.k] + '</svg>' + m.label;
+      b.classList.toggle('on', m === lm);
+    });
+  }
+  renderMoves();
   function choose(d){
     if (d === cur) { closePicker(); return; }
-    cur = d; oneShot = false;
+    cur = d; clearTimeout(segT); oneShot = false;
     document.querySelectorAll('.dino').forEach(function(b){ b.classList.toggle('on', b.dataset.id === d.id); });
     document.getElementById('dName').textContent = d.name;
     document.getElementById('dFact').textContent = d.fact;
     document.getElementById('curThumb').src = 'thumbs/' + d.id + '.webp';
-    mv.animationName = d.id + '_' + move;
-    mv.src = 'models/' + d.id + '.glb';
+    renderMoves();
+    mv.animationName = loopMove().clip;
+    mv.src = 'models/' + d.file + '.glb';
     applyScale();
     closePicker();
   }
   mv.addEventListener('load', function(){
-    mv.animationName = cur.id + '_' + move;
+    mv.animationName = loopMove().clip;
     mv.play();
     frame();
     updateArButton();
   });
 
   /* ── 움직임 ──────────────────────────────── */
-  function setMove(m){
-    move = m; oneShot = false;
-    document.querySelectorAll('[data-move]').forEach(function(b){ b.classList.toggle('on', b.dataset.move === m); });
-    mv.animationName = cur.id + '_' + m;
+  var segT = null;
+  function backToLoop(){
+    clearTimeout(segT); oneShot = false;
+    mv.animationName = loopMove().clip;
     mv.play();
   }
-  function playOnce(clip){
+  function playMove(m){
+    clearTimeout(segT);
+    if (!m.once) { moveKey = m.k; renderMoves(); oneShot = false; mv.animationName = m.clip; mv.play(); return; }
     oneShot = true;
-    mv.animationName = cur.id + '_' + clip;
-    mv.play({repetitions:1, pingpong:false});
+    mv.animationName = m.clip;
+    if (m.from != null) {               // 긴 동작은 필요한 부분만 잘라서
+      mv.play();
+      if (m.from > 0) requestAnimationFrame(function(){ requestAnimationFrame(function(){ mv.currentTime = m.from; }); });
+      if (m.to != null) segT = setTimeout(backToLoop, (m.to - m.from) * 1000);
+      else mv.play({repetitions:1, pingpong:false});
+    } else mv.play({repetitions:1, pingpong:false});
   }
-  mv.addEventListener('finished', function(){
-    if (!oneShot) return;
-    oneShot = false;
-    mv.animationName = cur.id + '_' + move;
-    mv.play();
-  });
-  document.querySelectorAll('[data-move]').forEach(function(b){ b.onclick = function(){ setMove(b.dataset.move); }; });
-  document.querySelector('[data-once="Jump"]').onclick = function(){ playOnce('Jump'); };
+  mv.addEventListener('finished', function(){ if (oneShot) backToLoop(); });
+  document.querySelectorAll('.mvb').forEach(function(b){ b.onclick = function(){ playMove(cur.moves[+b.dataset.i]); }; });
 
   /* ── 울음소리 ─────────────────────────────── */
   function doRoar(){
-    playOnce('Attack');
-    Roar.play(cur.voice);
+    playMove(cur.roar);
+    Roar.play(cur.voice, cur.roar.delay || 0);
   }
   document.getElementById('roarBtn').onclick = doRoar;
 
@@ -535,10 +566,10 @@
       nz.start(T, Math.random()); nz.stop(T + D + .05);
     }
     var busyUntil = 0;
-    function play(name){
+    function play(name, delay){
       unlock(); if (!ctx) return;
       var v = V[name]; if (!v) return;
-      var t0 = Math.max(ctx.currentTime + .12, busyUntil - .2);
+      var t0 = Math.max(ctx.currentTime + .12 + (delay || 0), busyUntil - .2);
       v.calls.forEach(function(c){ call(v, c, t0); });
       var end = 0; v.calls.forEach(function(c){ end = Math.max(end, c.at + c.dur); });
       busyUntil = t0 + end;
