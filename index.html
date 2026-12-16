@@ -343,7 +343,7 @@
   renderMoves();
   function choose(d){
     if (d === cur) { closePicker(); return; }
-    cur = d; clearTimeout(segT); oneShot = false;
+    cur = d; shotId++; clearTimeout(segT); oneShot = false;
     document.querySelectorAll('.dino').forEach(function(b){ b.classList.toggle('on', b.dataset.id === d.id); });
     document.getElementById('dName').textContent = d.name;
     document.getElementById('dFact').textContent = d.fact;
@@ -362,7 +362,7 @@
   });
 
   /* ── 움직임 ──────────────────────────────── */
-  var segT = null;
+  var segT = null, shotId = 0;
   function backToLoop(){
     clearTimeout(segT); oneShot = false;
     mv.animationName = loopMove().clip;
@@ -370,17 +370,23 @@
   }
   function playMove(m){
     clearTimeout(segT);
-    if (!m.once) { moveKey = m.k; renderMoves(); oneShot = false; mv.animationName = m.clip; mv.play(); return; }
+    if (!m.once) { shotId++; moveKey = m.k; renderMoves(); oneShot = false; mv.animationName = m.clip; mv.play(); return; }
+    var my = ++shotId;
+    if (oneShot && mv.animationName === m.clip) {   // 같은 동작을 또 누르면 처음부터 다시
+      mv.currentTime = 0;
+      mv.play({repetitions:1, pingpong:false});
+    } else {
+      mv.animationName = m.clip;
+      mv.play({repetitions:1, pingpong:false});
+    }
     oneShot = true;
-    mv.animationName = m.clip;
-    if (m.from != null) {               // 긴 동작은 필요한 부분만 잘라서
-      mv.play();
-      if (m.from > 0) requestAnimationFrame(function(){ requestAnimationFrame(function(){ mv.currentTime = m.from; }); });
-      if (m.to != null) segT = setTimeout(backToLoop, (m.to - m.from) * 1000);
-      else mv.play({repetitions:1, pingpong:false});
-    } else mv.play({repetitions:1, pingpong:false});
+    // 동작 길이만큼 기다렸다가 원래 동작으로 (끝나기 직전에 부드럽게 이어 줌)
+    mv.updateComplete.then(function(){ requestAnimationFrame(function(){
+      if (my !== shotId) return;
+      var d = mv.duration || 2;
+      segT = setTimeout(function(){ if (my === shotId) backToLoop(); }, Math.max(400, d * 1000 - 300));
+    }); });
   }
-  mv.addEventListener('finished', function(){ if (oneShot) backToLoop(); });
   document.querySelectorAll('.mvb').forEach(function(b){ b.onclick = function(){ playMove(cur.moves[+b.dataset.i]); }; });
 
   /* ── 울음소리 ─────────────────────────────── */
