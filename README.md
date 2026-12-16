@@ -4,8 +4,8 @@
 
 ## 할 수 있는 것
 
-- **공룡 6종**: 티라노사우루스, 트리케라톱스, 스테고사우루스, 벨로키랍토르, 아파토사우루스, 파라사우롤로푸스
-- **움직임**: 가만히 · 걷기 · 달리기 · 점프 (티라노사우루스는 가만히 · 달리기 · 물기 · 꼬리 치기)
+- **공룡 6종**: 티라노사우루스, 트리케라톱스, 스테고사우루스, 벨로키랍토르, 브라키오사우루스, 파키케팔로사우루스 (모두 실사풍)
+- **움직임**: 공룡마다 가진 동작이 달라요 (가만히 · 걷기 · 달리기 · 물기 · 꼬리 치기 · 풀 먹기 · 박치기)
 - **울음소리**: 공룡마다 다른 소리, 울 때 입을 벌리는 동작이 함께 나옴. 3D 화면에서 공룡을 톡 눌러도 울어요.
 - **돌리기**: 버튼으로 45°씩 돌리기 (AR에서는 손가락 두 개로 비틀어 돌려도 됨)
 - **AR 배치**: 바닥이나 책상을 비추면 그 높이에 공룡이 섬. 한 손가락으로 끌어 옮기기.
@@ -24,16 +24,19 @@
 ## 파일
 
 - `index.html` — 앱 전체
-- `models/TRexHD.glb` — 실사풍 티라노사우루스 (질감 압축, 울부짖기·물기 동작은 필요한 부분만 잘라 냄)
-- `models/*.glb` — 나머지 공룡 모델 (실제 몸길이(m)에 맞춰 크기만 조정)
-- `thumbs/*.webp` — 공룡 고르기 그림
+- `models/*.glb` — 공룡 모델 (실제 몸길이(m)에 맞춰 크기 조정, 질감 압축, 필요한 동작만 남기고 일부는 잘라 냄)
 - `vendor/model-viewer.min.js` — Google model-viewer 4.4.0 (AR 밖에서 방향·크기를 바꿀 때 나던 오류를 막는 1줄 수정)
 - `vendor/qrcode.js` — QR 코드 만들기
 
 ## 출처와 라이선스
 
-- 티라노사우루스 3D 모델: This work is based on "Animated Tyrannosaurus Rex Dinosaur Running Loop" (https://sketchfab.com/3d-models/animated-tyrannosaurus-rex-dinosaur-running-loop-38007d947ae74dea83988cb0b08ee053) by LasquetiSpice (https://sketchfab.com/LasquetiSpice) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) — 수정: 질감 압축, 재질 변환, 실제 크기로 조정, 동작 일부 잘라 냄
-- 나머지 공룡 3D 모델: **Quaternius** "Dinosaur Animated Pack" (2018) — CC0 1.0 (퍼블릭 도메인) · https://quaternius.com
+- 공룡 3D 모델은 모두 CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) 이며, 질감 압축·재질 변환·크기 조정·동작 정리를 했습니다.
+  - 티라노사우루스: "Animated Tyrannosaurus Rex Dinosaur Running Loop" by LasquetiSpice — https://sketchfab.com/3d-models/animated-tyrannosaurus-rex-dinosaur-running-loop-38007d947ae74dea83988cb0b08ee053
+  - 스테고사우루스: "PBR Stegasaurus (Animated)" by Ferocious Industries — https://sketchfab.com/models/ec254ea1554941fe8a131f62db0faf3d
+  - 벨로키랍토르: "PBR Velociraptor (Animated)" by Ferocious Industries — https://sketchfab.com/models/8f1744af7b0847a2aabe3df90be802f0
+  - 파키케팔로사우루스: "PBR Pachycephalasaurus (Animated)" by Ferocious Industries — https://sketchfab.com/models/6eea5cee4afa4730bf75c6329a43e56d
+  - 트리케라톱스: "triceratops" by Paleo Modelist — https://sketchfab.com/models/5e2fa21610ab4cd59abcbcb15007ffd5 (화면이 깨지는 부품 3개를 뺐습니다)
+  - 브라키오사우루스: "Brachiosaurus_AR card" by Zinaida.Kovrova — https://sketchfab.com/models/751b32784e1a4ddd9c95aa88d7640ab7
 - @google/model-viewer 4.4.0 — Apache License 2.0
 - qrcode-generator 2.0.4 (Kazuhiko Arase) — MIT License
 - 울음소리 — 녹음 파일 없이 Web Audio로 직접 합성 (저작권 없음)

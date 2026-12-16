@@ -93,6 +93,7 @@
   .b.ar{background:#1f2a24;color:#fff;box-shadow:none;flex-grow:1.6;flex-direction:row;gap:8px;font-size:var(--fs)}
   .b.ar svg{width:calc(var(--btn)*.42);height:calc(var(--btn)*.42)}
   .pair{display:contents}
+  .mvb[hidden]{display:none !important}
   .sep{width:1px;background:var(--line);margin:4px 0;flex:none}
 
   /* 공룡 고르기 */
@@ -177,13 +178,14 @@
 
   #credit{position:fixed;right:6px;bottom:2px;font-size:10px;color:rgba(31,42,36,.45);z-index:1;pointer-events:none}
   @media (min-aspect-ratio:1601/1000) and (min-width:1200px){ #credit{bottom:4px} }
+  @media (max-width:699px){ #credit{bottom:auto;right:auto;left:12px;top:calc(env(safe-area-inset-top) + 64px);max-width:70vw;line-height:1.3} }
   @media (prefers-reduced-motion:reduce){ .b,.dino{transition:none} }
 </style>
 </head>
 <body>
 
 <model-viewer id="mv"
-  src="models/TRexHD.glb" alt="움직이는 공룡 3D 모델"
+  src="models/TRex.glb" alt="움직이는 공룡 3D 모델"
   ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="auto"
   camera-controls disable-pan touch-action="none" interaction-prompt="none"
   camera-orbit="-35deg 76deg auto" min-camera-orbit="auto 20deg auto" max-camera-orbit="auto 92deg auto"
@@ -236,7 +238,7 @@
   </div>
 </div>
 <div id="toast" role="status" style="position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:30;display:none;max-width:86vw;padding:16px 20px;border-radius:16px;background:rgba(31,42,36,.92);color:#fff;font:600 16px/1.5 system-ui,sans-serif;text-align:center"></div>
-<div id="credit">공룡 모델: Quaternius (CC0) · 티라노사우루스: LasquetiSpice (CC BY 4.0)</div>
+<div id="credit">공룡 모델(CC BY 4.0): LasquetiSpice · Ferocious Industries · Paleo Modelist · Zinaida.Kovrova</div>
 
 <script>
 (function(){
@@ -246,26 +248,34 @@
     idle:'<circle cx="12" cy="5" r="2"/><path d="M12 8v7M9 21l3-6 3 6M8 11h8"/>',
     walk:'<circle cx="13" cy="4.5" r="2"/><path d="M12 8l-2 6 3 2 1 5M10 14l-3 7M12 8l4 4 3 0M10 10l-3 2"/>',
     run:'<circle cx="15" cy="4" r="2"/><path d="M13 8l-4 5 4 3-2 5M9 13l-5 2M13 8l3 4h4M11 8H7L5 11"/>',
-    jump:'<circle cx="12" cy="3.5" r="2"/><path d="M12 6.5v6M8 8l4 2 4-2M9 17l3-4.5 3 4.5M5 21h14"/>',
     bite:'<path d="M3 8l4 4 4-4 4 4 4-4 2 2M3 16l4-4 4 4 4-4 4 4 2-2"/>',
-    tail:'<path d="M3 17c5 0 7-3 9-7s5-6 9-6"/><path d="M17 2l4 2-2 4"/>'
+    tail:'<path d="M3 17c5 0 7-3 9-7s5-6 9-6"/><path d="M17 2l4 2-2 4"/>',
+    eat:'<path d="M12 21V11M12 11c0-4 3-7 7-7 0 4-3 7-7 7zM12 14c0-3-2-5-6-5 0 3 2 5 6 5z"/>',
+    head:'<circle cx="8" cy="12" r="5"/><path d="M15 12h6M17 8l4 4-4 4"/>'
   };
-  // 저해상도 공룡(Quaternius) 공통 동작
-  function basic(id){ return {
-    moves:[{k:'idle',label:'가만히',clip:id+'_Idle'},{k:'walk',label:'걷기',clip:id+'_Walk'},{k:'run',label:'달리기',clip:id+'_Run'},{k:'jump',label:'점프',clip:id+'_Jump',once:true}],
-    roar:{clip:id+'_Attack', once:true, delay:0} }; }
-  function dino(o){ var b = basic(o.id); for (var k in b) if (!(k in o)) o[k] = b[k]; o.file = o.file || o.id; return o; }
   // real: 실제 몸길이(m, 대략) — 모델 파일도 이 크기로 맞춰 둠, desk: 책상에 놓을 때 몸길이(m)
+  // moves: 동작 버튼(최대 4개) — once: 한 번만 하고 원래 동작으로, pingpong: 앞뒤로 오가며 반복
   var DINOS = [
-    dino({id:'TRex', file:'TRexHD', name:'티라노사우루스', short:'티라노', fact:'고기를 먹어요 · 몸길이 약 12m', real:12, desk:0.40, voice:'trex',
+    {id:'TRex', name:'티라노사우루스', short:'티라노', fact:'고기를 먹어요 · 몸길이 약 12m', real:12, desk:0.40, voice:'trex',
       moves:[{k:'idle',label:'가만히',clip:'idle'},{k:'run',label:'달리기',clip:'run'},{k:'bite',label:'물기',clip:'bite_short',once:true},{k:'tail',label:'꼬리 치기',clip:'attack_tail',once:true}],
-      roar:{clip:'roar_short', once:true, delay:0.45}}),
-    dino({id:'Triceratops',     name:'트리케라톱스',       short:'트리케라', fact:'풀을 먹어요 · 몸길이 약 9m',    real:9,   desk:0.34, voice:'trice'}),
-    dino({id:'Stegosaurus',     name:'스테고사우루스',     short:'스테고',   fact:'풀을 먹어요 · 몸길이 약 9m',    real:9,   desk:0.34, voice:'stego'}),
-    dino({id:'Velociraptor',    name:'벨로키랍토르',       short:'랍토르',   fact:'고기를 먹어요 · 몸길이 약 2m',  real:2,   desk:0.24, voice:'raptor'}),
-    dino({id:'Apatosaurus',     name:'아파토사우루스',     short:'아파토',   fact:'풀을 먹어요 · 몸길이 약 22m',   real:22,  desk:0.50, voice:'apato'}),
-    dino({id:'Parasaurolophus', name:'파라사우롤로푸스',   short:'파라사우', fact:'풀을 먹어요 · 몸길이 약 9.5m',  real:9.5, desk:0.34, voice:'para'})
+      roar:{clip:'roar_short', once:true, delay:0.45}},
+    {id:'Triceratops', name:'트리케라톱스', short:'트리케라', fact:'풀을 먹어요 · 몸길이 약 9m', real:9, desk:0.34, voice:'trice',
+      moves:[{k:'idle',label:'가만히',clip:'Armature|idle'},{k:'eat',label:'풀 먹기',clip:'Armature|eating',once:true}],
+      roar:{clip:'Armature|bite', once:true, delay:0.3}},
+    {id:'Stegosaurus', name:'스테고사우루스', short:'스테고', fact:'풀을 먹어요 · 몸길이 약 9m', real:9, desk:0.34, voice:'stego',
+      moves:[{k:'idle',label:'가만히',clip:'IdleA'},{k:'walk',label:'걷기',clip:'Walk'},{k:'run',label:'달리기',clip:'Run'},{k:'tail',label:'꼬리 치기',clip:'TailWhip',once:true}],
+      roar:{clip:'Roar', once:true, delay:0.3}},
+    {id:'Velociraptor', name:'벨로키랍토르', short:'랍토르', fact:'고기를 먹어요 · 몸길이 약 2m', real:2, desk:0.24, voice:'raptor',
+      moves:[{k:'idle',label:'가만히',clip:'Idle_02'},{k:'walk',label:'걷기',clip:'Walk'},{k:'run',label:'달리기',clip:'Sprint'},{k:'bite',label:'물기',clip:'Bite_01',once:true}],
+      roar:{clip:'Roar_01', once:true, delay:0.25}},
+    {id:'Brachiosaurus', name:'브라키오사우루스', short:'브라키오', fact:'풀을 먹어요 · 몸길이 약 22m', real:22, desk:0.50, voice:'apato',
+      moves:[{k:'idle',label:'가만히',clip:'idle',pingpong:true}],
+      roar:null},
+    {id:'Pachycephalosaurus', name:'파키케팔로사우루스', short:'파키', fact:'박치기를 잘해요 · 몸길이 약 4.5m', real:4.5, desk:0.30, voice:'pachy',
+      moves:[{k:'idle',label:'가만히',clip:'IdleA'},{k:'walk',label:'걷기',clip:'Walk'},{k:'run',label:'달리기',clip:'Run'},{k:'head',label:'박치기',clip:'Headbutt',once:true}],
+      roar:{clip:'Roar', once:true, delay:0.3}}
   ];
+  DINOS.forEach(function(d){ d.file = d.id; });
 
   var mv = document.getElementById('mv');
   var cur = DINOS[0], moveKey = 'idle', sizeMode = 'desk', yaw = 0, oneShot = false;
@@ -336,6 +346,7 @@
     var lm = loopMove();
     document.querySelectorAll('.mvb').forEach(function(b){
       var m = cur.moves[+b.dataset.i];
+      b.hidden = !m; if (!m) return;
       b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICON[m.k] + '</svg>' + m.label;
       b.classList.toggle('on', m === lm);
     });
@@ -355,22 +366,21 @@
     closePicker();
   }
   mv.addEventListener('load', function(){
-    mv.animationName = loopMove().clip;
-    mv.play();
+    var lm = loopMove(); mv.animationName = lm.clip; playLoop(lm);
     frame();
     updateArButton();
   });
 
   /* ── 움직임 ──────────────────────────────── */
   var segT = null, shotId = 0;
+  function playLoop(m){ if (m.pingpong) mv.play({repetitions:Infinity, pingpong:true}); else mv.play(); }
   function backToLoop(){
     clearTimeout(segT); oneShot = false;
-    mv.animationName = loopMove().clip;
-    mv.play();
+    var lm = loopMove(); mv.animationName = lm.clip; playLoop(lm);
   }
   function playMove(m){
     clearTimeout(segT);
-    if (!m.once) { shotId++; moveKey = m.k; renderMoves(); oneShot = false; mv.animationName = m.clip; mv.play(); return; }
+    if (!m.once) { shotId++; moveKey = m.k; renderMoves(); oneShot = false; mv.animationName = m.clip; playLoop(m); return; }
     var my = ++shotId;
     if (oneShot && mv.animationName === m.clip) {   // 같은 동작을 또 누르면 처음부터 다시
       mv.currentTime = 0;
@@ -387,12 +397,12 @@
       segT = setTimeout(function(){ if (my === shotId) backToLoop(); }, Math.max(400, d * 1000 - 300));
     }); });
   }
-  document.querySelectorAll('.mvb').forEach(function(b){ b.onclick = function(){ playMove(cur.moves[+b.dataset.i]); }; });
+  document.querySelectorAll('.mvb').forEach(function(b){ b.onclick = function(){ var m = cur.moves[+b.dataset.i]; if (m) playMove(m); }; });
 
   /* ── 울음소리 ─────────────────────────────── */
   function doRoar(){
-    playMove(cur.roar);
-    Roar.play(cur.voice, cur.roar.delay || 0);
+    if (cur.roar) playMove(cur.roar);
+    Roar.play(cur.voice, cur.roar ? (cur.roar.delay || 0) : 0);
   }
   document.getElementById('roarBtn').onclick = doRoar;
 
@@ -518,6 +528,7 @@
       stego: {calls:[{at:0, dur:.45, f:[118,140,92], peak:.25},{at:.6, dur:.55, f:[112,134,80], peak:.25}], noise:.45, nf:800, form:[[400,4,1],[920,5,.7],[1900,7,.3]], drive:4, growl:[24,.5], vib:[0,0], vol:.95},
       raptor:{calls:[{at:0, dur:.28, f:[520,760,600], peak:.5},{at:.36, dur:.95, f:[600,1150,640], peak:.3}], noise:.6, nf:2600, form:[[1700,5,1],[3100,6,.6],[900,4,.3]], drive:3, growl:[46,.5], vib:[9,40], vol:.8},
       apato: {calls:[{at:0, dur:3.0, f:[58,78,46], peak:.4}], noise:.18, nf:500, form:[[230,6,1],[480,7,.8],[980,8,.4]], drive:2.2, growl:[11,.25], vib:[4.5,22], vol:1},
+      pachy: {calls:[{at:0, dur:.32, f:[170,230,150], peak:.3},{at:.42, dur:.36, f:[165,220,140], peak:.3},{at:.9, dur:.6, f:[160,240,130], peak:.35}], noise:.35, nf:900, form:[[450,5,1],[1000,6,.7],[2100,8,.3]], drive:3.5, growl:[22,.45], vib:[6,25], vol:.9},
       para:  {calls:[{at:0, dur:1.9, f:[118,142,124], peak:.25},{at:2.15, dur:1.2, f:[110,128,100], peak:.3}], noise:.07, nf:600, form:[[290,14,1],[580,14,.9],[870,14,.6],[1160,14,.35]], drive:1.6, growl:[0,0], vib:[5.5,14], vol:.9}
     };
     function call(v, c, t0){
