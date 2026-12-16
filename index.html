@@ -119,6 +119,10 @@
   #arHint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:14px 20px;text-align:center;
     font-size:var(--fs);font-weight:600;line-height:1.5;max-width:86vw}
   model-viewer[ar-status="object-placed"] #arHint{display:none !important}
+  #closeHint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:16px 22px;text-align:center;
+    font-size:calc(var(--fs)*1.15);font-weight:700;line-height:1.5;background:rgba(217,87,43,.94);color:#fff;border:0;display:none;white-space:nowrap}
+  model-viewer.too-close #closeHint{display:block}
+  model-viewer.too-close #arHint{display:none !important}
   #sizeTip{font-size:calc(var(--fs)*.85);color:var(--soft);text-align:center;padding:0 var(--gap);white-space:nowrap}
 
   /* 넓은 화면(교실 TV·전자칠판): 양옆 패널 */
@@ -199,6 +203,7 @@
     <div id="info" class="card"><b id="dName">티라노사우루스</b><span id="dFact">고기를 먹어요 · 몸길이 약 12m</span></div>
 
 
+    <div id="closeHint" class="card" role="status">너무 가까워요!<br>휴대폰을 조금 뒤로 빼 보세요</div>
     <div id="arHint" class="card arOnly">바닥이나 책상을 비추면서<br>휴대폰을 천천히 움직여 보세요</div>
 
     <div id="dock">
@@ -480,7 +485,9 @@
   }
   setTimeout(updateArButton, 1500);
 
+  mv.addEventListener('ar-too-close', function(e){ mv.classList.toggle('too-close', !!(e.detail && e.detail.inside) && isAR()); });
   mv.addEventListener('ar-status', function(e){
+    if (e.detail.status === 'not-presenting') mv.classList.remove('too-close');
     if (e.detail.status === 'not-presenting') setTimeout(frame, 300);
     if (e.detail.status === 'failed') toast('AR을 시작하지 못했어요.<br>밝은 곳에서 다시 해 보세요.');
   });
