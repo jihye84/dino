@@ -449,6 +449,8 @@
       sizeMode = b.dataset.size;
       document.querySelectorAll('[data-size]').forEach(function(x){ x.classList.toggle('on', x === b); });
       applyScale();
+      // 크기를 바꾸면 공룡을 휴대폰 앞(바닥·책상 위)으로 다시 데려와요 — 멀리 두고 줄이면 사라진 것처럼 보이니까
+      if (isAR()) mv.__bringFront = sizeMode === 'real' ? Math.max(2, cur.real * 0.6) : 0.7;
     };
   });
 
