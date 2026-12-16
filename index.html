@@ -366,10 +366,10 @@
   document.getElementById('curThumb').src = 'thumbs/TRex.webp';
 
   function applyScale(){
-    // 모델은 늘 책상 크기로 두고, AR의 진짜 크기는 AR 장면 전체를 키워서 보여 줘요(그림자도 함께 커지도록)
-    var s = cur.desk / cur.real;   // 모델 파일은 실제 크기(m)로 맞춰 둠
+    // 모델 파일은 실제 크기(m)로 맞춰 둠. 진짜 크기는 AR에서만.
+    var s = (isAR() && sizeMode === 'real') ? 1 : cur.desk / cur.real;
     if (mv.scale !== s + ' ' + s + ' ' + s) mv.scale = s + ' ' + s + ' ' + s;
-    if (isAR()) mv.__arScale = sizeMode === 'real' ? cur.real / cur.desk : 1;
+    if (isAR()) mv.__shadowRefresh = 6;   // 그림자를 새 크기에 맞춰 다시 그리기
     var tip = document.getElementById('sizeTip');
     if (sizeMode === 'real') tip.textContent = '진짜 크기예요 · 뒤로 물러나서 보세요';
     else tip.textContent = '세우고 싶은 바닥·책상을 톡 누르면 그리로 가요';
@@ -559,7 +559,7 @@
   document.getElementById('replaceBtn').onclick = function(){
     sizeMode = 'desk';
     document.querySelectorAll('[data-size]').forEach(function(x){ x.classList.toggle('on', x.dataset.size === 'desk'); });
-    applyScale(); mv.__arScale = 1; mv.__bringFront = 0.7;
+    applyScale(); mv.__bringFront = 0.7;
   };
   // 안내 카드는 공룡이 자리를 잡거나, 화면을 누르거나, 6초가 지나면 사라져요
   var hintT = null;
@@ -574,6 +574,9 @@
   mv.addEventListener('ar-too-close', function(e){ mv.classList.toggle('too-close', !!(e.detail && e.detail.inside) && isAR()); });
   mv.addEventListener('ar-status', function(e){
     if (e.detail.status === 'not-presenting') mv.classList.remove('too-close');
+    if (e.detail.status === 'not-presenting' && sizeMode === 'real') {
+      sizeMode = 'desk'; document.querySelectorAll('[data-size]').forEach(function(x){ x.classList.toggle('on', x.dataset.size === 'desk'); }); applyScale();
+    }
     if (e.detail.status === 'not-presenting') setTimeout(frame, 300);
     if (e.detail.status === 'failed') toast('AR을 시작하지 못했어요.<br>밝은 곳에서 다시 해 보세요.');
   });
