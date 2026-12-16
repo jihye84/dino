@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<script>
+/* 카카오톡·네이버·페이스북·인스타그램 등 인앱 브라우저에서 열리면 기본 브라우저로 다시 열기 */
+(function () {
+  var ua = navigator.userAgent || '';
+  var url = location.href;
+  var inApp = /KAKAOTALK|NAVER\(inapp|FBAN|FBAV|FB_IAB|Instagram|Line\/|DaumApps|everytimeApp|wv\)/i.test(ua);
+  if (/KAKAOTALK/i.test(ua)) { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url); return; }
+  if (/Line\//i.test(ua) && url.indexOf('openExternalBrowser=1') < 0) {
+    location.href = url + (url.indexOf('?') < 0 ? '?' : '&') + 'openExternalBrowser=1'; return;
+  }
+  if (!inApp) return;
+  if (/Android/i.test(ua)) {
+    location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end'; return;
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    var box = document.createElement('div');
+    box.setAttribute('role', 'dialog');
+    box.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(13,17,32,.94);color:#eef0f8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font:15px/1.6 system-ui,sans-serif';
+    box.innerHTML = '<strong style="font-size:18px">사파리에서 열어 주세요</strong>' +
+      '<span>이 앱 안의 브라우저에서는 AR이 작동하지 않아요.<br>⋯ 메뉴에서 <b>Safari로 열기</b>를 눌러 주세요.</span>' +
+      '<button id="copyUrl" style="font:inherit;padding:10px 18px;border-radius:999px;border:0;background:#eef0f8;color:#0d1120">주소 복사</button>' +
+      '<button id="stayHere" style="font:inherit;background:none;border:0;color:#9aa3c0;text-decoration:underline">그냥 여기서 보기</button>';
+    document.body.appendChild(box);
+    document.getElementById('copyUrl').onclick = function () {
+      var b = this;
+      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(
+        function () { b.textContent = '복사했어요'; }, function () { prompt('주소를 복사하세요', url); });
+    };
+    document.getElementById('stayHere').onclick = function () { box.remove(); };
+  });
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>우리 교실 공룡 AR</title>
+<meta name="claude:search" content="움직이는 로우폴리 공룡 6종을 3D로 보고 휴대폰 AR로 교실 바닥이나 책상 위에 세워 보는 초등 수업용 웹앱입니다. 공룡을 고르고 가만히·걷기·달리기·점프 동작을 바꾸고, 울음소리를 듣고, 방향을 돌리고, 책상 크기와 진짜 크기를 오갈 수 있습니다. 교실 TV에서는 QR 코드로 휴대폰에 열 수 있습니다.">
+<meta name="theme-color" content="#cfe6dc">
+<script type="module" src="vendor/model-viewer.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<style>
+  :root{
+    --ink:#1f2a24; --soft:#5d6b63; --panel:rgba(255,255,255,.86); --line:rgba(31,42,36,.12);
+    --accent:#2f7d4f; --accent-ink:#fff; --roar:#d9572b;
+    --btn:clamp(48px,7.2vmin,84px);
+    --gap:clamp(6px,1.2vmin,14px);
+    --radius:clamp(14px,2vmin,22px);
+    --fs:clamp(13px,1.9vmin,20px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#cfe6dc;color:var(--ink);
+    font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+    overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+  button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+
+  model-viewer{position:fixed;inset:0;width:100%;height:100%;
+    background:radial-gradient(120% 90% at 50% 20%,#f4fbf6 0%,#d9ede2 55%,#bcdccb 100%);
+    --poster-color:transparent;--progress-bar-color:#2f7d4f}
+
+  /* 화면 위 조작판 — model-viewer 안에 넣어 AR 화면에서도 그대로 보임 */
+  #ui{position:absolute;inset:0;pointer-events:none;
+    padding:max(env(safe-area-inset-top),var(--gap)) max(env(safe-area-inset-right),var(--gap)) max(env(safe-area-inset-bottom),var(--gap)) max(env(safe-area-inset-left),var(--gap))}
+  #ui > *{pointer-events:auto}
+
+  .card{background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 6px 24px rgba(20,40,30,.12)}
+
+  /* 공룡 이름표 */
+  #info{position:absolute;top:max(env(safe-area-inset-top),var(--gap));left:max(env(safe-area-inset-left),var(--gap));
+    padding:calc(var(--gap)*.8) calc(var(--gap)*1.4);max-width:min(78vw,520px);pointer-events:none}
+  #info b{display:block;font-size:calc(var(--fs)*1.35);line-height:1.25;white-space:nowrap}
+  #info span{display:block;font-size:calc(var(--fs)*.92);color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* 휴대폰으로 열기(QR) */
+  #qrBtn{position:absolute;top:max(env(safe-area-inset-top),var(--gap));right:max(env(safe-area-inset-right),var(--gap));
+    height:var(--btn);padding:0 calc(var(--gap)*1.4);display:flex;align-items:center;gap:8px;font-size:var(--fs);font-weight:600}
+  #qrBtn svg{width:1.4em;height:1.4em}
+
+  /* 아래 조작판 */
+  #dock{position:absolute;left:50%;transform:translateX(-50%);bottom:max(env(safe-area-inset-bottom),var(--gap));
+    display:flex;flex-direction:column;gap:var(--gap);align-items:center;width:min(100% - 2*var(--gap),980px)}
+  .row{display:flex;gap:var(--gap);align-items:stretch;justify-content:center;padding:var(--gap);width:100%}
+
+  .b{min-width:var(--btn);height:var(--btn);border:0;border-radius:calc(var(--radius)*.8);background:rgba(255,255,255,.95);
+    box-shadow:inset 0 0 0 1.5px var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:2px;padding:0 calc(var(--gap)*.9);font-size:calc(var(--fs)*.9);font-weight:600;line-height:1.1;flex:1 1 0;transition:transform .12s,background .2s}
+  .b:active{transform:scale(.94)}
+  .b svg{width:calc(var(--btn)*.36);height:calc(var(--btn)*.36);flex:none}
+  .b.on{background:var(--accent);color:var(--accent-ink);box-shadow:none}
+  .b.roar{background:var(--roar);color:#fff;box-shadow:none;flex-grow:1.3}
+  .b.ar{background:#1f2a24;color:#fff;box-shadow:none;flex-grow:1.6;flex-direction:row;gap:8px;font-size:var(--fs)}
+  .b.ar svg{width:calc(var(--btn)*.42);height:calc(var(--btn)*.42)}
+  .pair{display:contents}
+  .sep{width:1px;background:var(--line);margin:4px 0;flex:none}
+
+  /* 공룡 고르기 */
+  #picker{display:flex;gap:var(--gap);padding:var(--gap);width:100%}
+  .dino{flex:1 1 0;min-width:0;border:0;background:rgba(255,255,255,.95);border-radius:calc(var(--radius)*.8);
+    box-shadow:inset 0 0 0 1.5px var(--line);padding:4px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;
+    font-size:calc(var(--fs)*.82);font-weight:600;transition:transform .12s}
+  .dino img{width:100%;max-width:calc(var(--btn)*1.25);aspect-ratio:1;object-fit:contain;pointer-events:none}
+  .dino span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .dino.on{background:#e3f3e9;box-shadow:inset 0 0 0 3px var(--accent)}
+  .dino:active{transform:scale(.95)}
+  #pickToggle{display:none}
+
+  /* AR 안에서만 보이는 것 / AR 밖에서만 보이는 것 */
+  .arOnly{display:none !important}
+  model-viewer[ar-status="session-started"] .arOnly,
+  model-viewer[ar-status="object-placed"] .arOnly{display:flex !important}
+  model-viewer[ar-status="session-started"] .noAr,
+  model-viewer[ar-status="object-placed"] .noAr{display:none !important}
+  model-viewer[ar-status="session-started"] #info,
+  model-viewer[ar-status="object-placed"] #info{left:50%;transform:translateX(-50%);text-align:center;top:calc(max(env(safe-area-inset-top),var(--gap)) + 4px)}
+
+  #arHint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:14px 20px;text-align:center;
+    font-size:var(--fs);font-weight:600;line-height:1.5;max-width:86vw}
+  model-viewer[ar-status="object-placed"] #arHint{display:none !important}
+  #sizeTip{font-size:calc(var(--fs)*.85);color:var(--soft);text-align:center;padding:0 var(--gap);white-space:nowrap}
+
+  /* 넓은 화면(교실 TV·전자칠판): 양옆 패널 */
+  @media (min-aspect-ratio:1601/1000) and (min-width:1200px){
+    #dock{left:auto;transform:none;right:max(env(safe-area-inset-right),var(--gap));top:0;bottom:0;width:auto;justify-content:center}
+    #dock .row{flex-direction:column;width:calc(var(--btn)*2.7)}
+    #dock .b{flex:none;width:100%;flex-direction:row;justify-content:flex-start;gap:10px;font-size:var(--fs)}
+    #dock .b.ar{justify-content:center}
+    #dock .sep{width:auto;height:1px;margin:0 4px}
+    #dock .pair{display:flex;gap:var(--gap)}
+    #dock .pair .b{flex:1;justify-content:center;flex-direction:column;gap:2px;font-size:calc(var(--fs)*.85);height:calc(var(--btn)*1.15)}
+    #dock .b.ar{white-space:nowrap;font-size:calc(var(--fs)*.9);gap:6px;padding:0 6px}
+    #dock .pair.sz{display:none}
+    #pickerWrap{position:fixed;left:max(env(safe-area-inset-left),var(--gap));top:50%;transform:translateY(-50%)}
+    #picker{flex-direction:column;width:calc(var(--btn)*2.5);padding:var(--gap)}
+    .dino{flex:none;flex-direction:row;gap:8px;padding:4px 10px 4px 4px;font-size:calc(var(--fs)*.95);justify-content:flex-start}
+    .dino img{width:calc(var(--btn)*.95);max-width:none}
+    #info{top:max(env(safe-area-inset-top),var(--gap));left:50%;transform:translateX(-50%);text-align:center}
+  }
+  /* 기본(노트북·태블릿): 공룡 줄은 아래 조작판 위에 */
+  @media not ((min-aspect-ratio:1601/1000) and (min-width:1200px)){
+    #pickerWrap{order:-1;width:100%}
+  }
+  @media (min-width:700px) and (not ((min-aspect-ratio:1601/1000) and (min-width:1200px))){
+    #dock{flex-direction:row;flex-wrap:wrap;width:min(100% - 2*var(--gap),1240px)}
+    #actRow{flex:6 1 0;width:auto}
+    #viewRow{flex:3.4 1 0;width:auto}
+    .b.ar{white-space:nowrap}
+    .dino{flex-direction:row;justify-content:center;gap:6px;padding:4px 8px}
+    .dino img{width:calc(var(--btn)*.95);max-width:none}
+  }
+  /* 좁은 화면(휴대폰): 공룡 고르기는 서랍으로 */
+  @media (max-width:699px){
+    #pickToggle{display:flex}
+    #pickerWrap{display:none}
+    #pickerWrap.open{display:block}
+    #picker{display:grid;grid-template-columns:repeat(3,1fr)}
+    .dino img{max-width:none;width:70%}
+    .b{padding:0 4px;font-size:calc(var(--fs)*.82)}
+    .row{padding:calc(var(--gap)*.8)}
+    #qrBtn span{display:none}
+  }
+  @media (max-height:520px) and (min-width:700px){ /* 가로로 눕힌 휴대폰 */
+    :root{--btn:46px}
+    .dino img{max-width:40px}
+    #info b{font-size:var(--fs)}
+  }
+
+  /* QR 창 */
+  #qrPop{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(20,30,25,.55)}
+  #qrPop.open{display:flex}
+  #qrPop .card{padding:clamp(16px,3vmin,32px);display:flex;flex-direction:column;align-items:center;gap:12px;max-width:92vw;max-height:92vh}
+  #qrPop #qrImg{width:min(56vmin,420px);height:min(56vmin,420px);background:#fff;padding:10px;border-radius:12px}
+  #qrPop #qrImg svg{width:100%;height:100%;display:block}
+  #qrPop p{margin:0;font-size:var(--fs);text-align:center;line-height:1.5}
+  #qrPop small{font-size:calc(var(--fs)*.8);color:var(--soft);word-break:break-all;text-align:center}
+
+  #credit{position:fixed;right:6px;bottom:2px;font-size:10px;color:rgba(31,42,36,.45);z-index:1;pointer-events:none}
+  @media (min-aspect-ratio:1601/1000) and (min-width:1200px){ #credit{bottom:4px} }
+  @media (prefers-reduced-motion:reduce){ .b,.dino{transition:none} }
+</style>
+</head>
+<body>
+
+<model-viewer id="mv"
+  src="models/TRex.glb" alt="움직이는 공룡 3D 모델"
+  ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="auto"
+  camera-controls disable-pan touch-action="none" interaction-prompt="none"
+  camera-orbit="-35deg 76deg auto" min-camera-orbit="auto 20deg auto" max-camera-orbit="auto 92deg auto"
+  shadow-intensity="1" shadow-softness="0.7" exposure="1.05"
+  animation-name="TRex_Idle" animation-crossfade-duration="350" autoplay>
+
+  <button slot="ar-button" hidden></button>
+  <div slot="ar-prompt" hidden></div>
+
+  <div id="ui">
+    <div id="info" class="card"><b id="dName">티라노사우루스</b><span id="dFact">고기를 먹어요 · 몸길이 약 12m</span></div>
+
+
+    <div id="arHint" class="card arOnly">바닥이나 책상을 비추면서<br>휴대폰을 천천히 움직여 보세요</div>
+
+    <div id="dock">
+      <div id="pickerWrap" class="card"><div id="picker"></div></div>
+
+      <div class="row card" id="actRow">
+        <button class="b" id="pickToggle" aria-label="공룡 고르기"><img id="curThumb" alt="" style="width:calc(var(--btn)*.62);height:calc(var(--btn)*.62);object-fit:contain"><span>공룡</span></button>
+        <button class="b on" data-move="Idle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2"/><path d="M12 8v7M9 21l3-6 3 6M8 11h8"/></svg>가만히</button>
+        <button class="b" data-move="Walk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="13" cy="4.5" r="2"/><path d="M12 8l-2 6 3 2 1 5M10 14l-3 7M12 8l4 4 3 0M10 10l-3 2"/></svg>걷기</button>
+        <button class="b" data-move="Run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="15" cy="4" r="2"/><path d="M13 8l-4 5 4 3-2 5M9 13l-5 2M13 8l3 4h4M11 8H7L5 11"/></svg>달리기</button>
+        <button class="b" data-once="Jump"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="3.5" r="2"/><path d="M12 6.5v6M8 8l4 2 4-2M9 17l3-4.5 3 4.5M5 21h14"/></svg>점프</button>
+        <span class="sep"></span>
+        <button class="b roar" id="roarBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/></svg>울음소리</button>
+      </div>
+
+      <div class="row card" id="viewRow">
+        <div class="pair">
+          <button class="b" id="rotL" aria-label="왼쪽으로 돌리기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 3v4.5h4.5"/></svg>돌리기</button>
+          <button class="b" id="rotR" aria-label="오른쪽으로 돌리기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 3v4.5h-4.5"/></svg>돌리기</button>
+        </div>
+        <div class="pair sz">
+          <button class="b arOnly on" data-size="desk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 10h18M5 10v9M19 10v9"/><path d="M9 10V7l3-2 3 2v3"/></svg>책상 크기</button>
+          <button class="b arOnly" data-size="real"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 21h18M6 21V8l5-5 3 4 4 1v13"/></svg>진짜 크기</button>
+        </div>
+        <button class="b ar noAr" id="arBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9z"/><path d="M12 11l8-4.5M12 11v9M12 11L4 6.5"/></svg><span id="arLabel">AR로 보기</span></button>
+      </div>
+      <div id="sizeTip" class="arOnly card" style="padding:6px 12px"></div>
+    </div>
+  </div>
+</model-viewer>
+
+<div id="qrPop" role="dialog" aria-label="휴대폰으로 열기">
+  <div class="card">
+    <div id="qrImg"></div>
+    <p><b>휴대폰 카메라로 찍어 보세요</b><br>열린 화면에서 <b>AR로 보기</b>를 누르면<br>공룡이 교실에 나타나요</p>
+    <small id="qrUrl"></small>
+  </div>
+</div>
+<div id="toast" role="status" style="position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:30;display:none;max-width:86vw;padding:16px 20px;border-radius:16px;background:rgba(31,42,36,.92);color:#fff;font:600 16px/1.5 system-ui,sans-serif;text-align:center"></div>
+<div id="credit">공룡 모델: Quaternius (CC0)</div>
+
+<script>
+(function(){
+  /* ── 공룡 자료 ─────────────────────────────── */
+  // real: 실제 몸길이(m, 대략) — 모델 파일도 이 크기로 맞춰 둠, desk: 책상에 놓을 때 몸길이(m)
+  var DINOS = [
+    {id:'TRex',            name:'티라노사우루스',     short:'티라노',   fact:'고기를 먹어요 · 몸길이 약 12m',  len:31.03, real:12,  desk:0.40, voice:'trex'},
+    {id:'Triceratops',     name:'트리케라톱스',       short:'트리케라', fact:'풀을 먹어요 · 몸길이 약 9m',    len:20.30, real:9,   desk:0.34, voice:'trice'},
+    {id:'Stegosaurus',     name:'스테고사우루스',     short:'스테고',   fact:'풀을 먹어요 · 몸길이 약 9m',    len:23.10, real:9,   desk:0.34, voice:'stego'},
+    {id:'Velociraptor',    name:'벨로키랍토르',       short:'랍토르',   fact:'고기를 먹어요 · 몸길이 약 2m',  len:13.30, real:2,   desk:0.24, voice:'raptor'},
+    {id:'Apatosaurus',     name:'아파토사우루스',     short:'아파토',   fact:'풀을 먹어요 · 몸길이 약 22m',   len:49.70, real:22,  desk:0.50, voice:'apato'},
+    {id:'Parasaurolophus', name:'파라사우롤로푸스',   short:'파라사우', fact:'풀을 먹어요 · 몸길이 약 9.5m',  len:12.50, real:9.5, desk:0.34, voice:'para'}
+  ];
+
+  var mv = document.getElementById('mv');
+  var cur = DINOS[0], move = 'Idle', sizeMode = 'desk', yaw = 0, oneShot = false;
+  var reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ── 공룡 고르기 버튼 만들기 ─────────────────── */
+  var picker = document.getElementById('picker');
+  DINOS.forEach(function(d, i){
+    var b = document.createElement('button');
+    b.className = 'dino' + (i === 0 ? ' on' : '');
+    b.dataset.id = d.id;
+    b.innerHTML = '<img src="thumbs/' + d.id + '.webp" alt=""><span>' + d.short + '</span>';
+    b.setAttribute('aria-label', d.name);
+    b.onclick = function(){ choose(d); };
+    picker.appendChild(b);
+  });
+  document.getElementById('curThumb').src = 'thumbs/TRex.webp';
+
+  function applyScale(){
+    var s = sizeMode === 'real' ? 1 : cur.desk / cur.real;   // 모델 파일은 실제 크기(m)로 맞춰 둠
+    mv.scale = s + ' ' + s + ' ' + s;
+    var tip = document.getElementById('sizeTip');
+    if (sizeMode === 'real') tip.textContent = '진짜 크기예요 · 뒤로 물러나서 보세요';
+    else tip.textContent = '책상 크기예요 · 손가락 두 개로 크기를 바꿀 수 있어요';
+  }
+  applyScale();
+
+  /* 조작판에 가리지 않게 공룡을 빈 곳 가운데에 맞추기 (AR 밖에서만) */
+  var framing = 0;
+  function frame(){
+    if (isAR()) return;
+    var my = ++framing;
+    mv.cameraTarget = 'auto auto auto';
+    var o = mv.getCameraOrbit();
+    mv.cameraOrbit = o.theta + 'rad ' + o.phi + 'rad auto';
+    mv.jumpCameraToGoal();
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      if (my !== framing) return;
+      var H = innerHeight, W = innerWidth;
+      var top = document.getElementById('info').getBoundingClientRect().bottom + 6;
+      var bottom = H, right = W, left = 0;
+      var wide = matchMedia('(min-aspect-ratio:1601/1000) and (min-width:1200px)').matches;
+      if (wide) { left = document.getElementById('pickerWrap').getBoundingClientRect().right; right = document.getElementById('actRow').getBoundingClientRect().left; top = 0; }
+      else { var rows = [...document.querySelectorAll('#dock > *')].filter(function(e){ return e.offsetParent && e.getBoundingClientRect().height; });
+             bottom = Math.min.apply(null, rows.map(function(e){ return e.getBoundingClientRect().top; })) - 6; }
+      var fh = Math.max(120, bottom - top), fw = Math.max(120, right - left);
+      var orb = mv.getCameraOrbit(), tgt = mv.getCameraTarget();
+      var zoom = Math.min(W, H) / Math.min(fw, fh) * 0.92;
+      var r = orb.radius * zoom;
+      var fov = mv.getFieldOfView() * Math.PI / 180;
+      var wpp = 2 * r * Math.tan(fov / 2) / H;           // 화면 1px = 몇 m
+      var dy = ((top + bottom) / 2 - H / 2) * wpp;        // 빈 곳 가운데가 화면 가운데보다 아래(+)
+      var dx = ((left + right) / 2 - W / 2) * wpp;
+      // 카메라 기준 오른쪽 방향(수평)
+      var th = orb.theta, rx = Math.cos(th), rz = -Math.sin(th);
+      mv.cameraTarget = (tgt.x - dx * rx) + 'm ' + (tgt.y + dy) + 'm ' + (tgt.z - dx * rz) + 'm';
+      mv.cameraOrbit = orb.theta + 'rad ' + orb.phi + 'rad ' + r + 'm';
+      mv.jumpCameraToGoal();
+    }); });
+  }
+  var rsz; addEventListener('resize', function(){ clearTimeout(rsz); rsz = setTimeout(frame, 150); });
+
+  function choose(d){
+    if (d === cur) { closePicker(); return; }
+    cur = d; oneShot = false;
+    document.querySelectorAll('.dino').forEach(function(b){ b.classList.toggle('on', b.dataset.id === d.id); });
+    document.getElementById('dName').textContent = d.name;
+    document.getElementById('dFact').textContent = d.fact;
+    document.getElementById('curThumb').src = 'thumbs/' + d.id + '.webp';
+    mv.animationName = d.id + '_' + move;
+    mv.src = 'models/' + d.id + '.glb';
+    applyScale();
+    closePicker();
+  }
+  mv.addEventListener('load', function(){
+    mv.animationName = cur.id + '_' + move;
+    mv.play();
+    frame();
+    updateArButton();
+  });
+
+  /* ── 움직임 ──────────────────────────────── */
+  function setMove(m){
+    move = m; oneShot = false;
+    document.querySelectorAll('[data-move]').forEach(function(b){ b.classList.toggle('on', b.dataset.move === m); });
+    mv.animationName = cur.id + '_' + m;
+    mv.play();
+  }
+  function playOnce(clip){
+    oneShot = true;
+    mv.animationName = cur.id + '_' + clip;
+    mv.play({repetitions:1, pingpong:false});
+  }
+  mv.addEventListener('finished', function(){
+    if (!oneShot) return;
+    oneShot = false;
+    mv.animationName = cur.id + '_' + move;
+    mv.play();
+  });
+  document.querySelectorAll('[data-move]').forEach(function(b){ b.onclick = function(){ setMove(b.dataset.move); }; });
+  document.querySelector('[data-once="Jump"]').onclick = function(){ playOnce('Jump'); };
+
+  /* ── 울음소리 ─────────────────────────────── */
+  function doRoar(){
+    playOnce('Attack');
+    Roar.play(cur.voice);
+  }
+  document.getElementById('roarBtn').onclick = doRoar;
+
+  // 3D 화면에서 공룡을 톡 누르면 울어요 (끌어서 돌릴 때는 X)
+  var down = null;
+  mv.addEventListener('pointerdown', function(e){ down = {x:e.clientX, y:e.clientY, t:Date.now()}; });
+  mv.addEventListener('pointerup', function(e){
+    if (!down || isAR() || e.target !== mv) { down = null; return; }
+    var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+    if (moved < 8 && Date.now() - down.t < 500) {
+      var r = mv.getBoundingClientRect();
+      var hit = mv.positionAndNormalFromPoint(e.clientX - r.left, e.clientY - r.top);
+      if (hit) doRoar();
+    }
+    down = null;
+  });
+
+  /* ── 돌리기 ───────────────────────────────── */
+  function isAR(){ var s = mv.getAttribute('ar-status'); return s === 'session-started' || s === 'object-placed'; }
+  var tween = null;
+  function rotate(dir){
+    var from = yaw, to = yaw + dir * 45;
+    yaw = to;
+    if (tween) cancelAnimationFrame(tween);
+    var t0 = performance.now(), dur = reduceMotion ? 1 : 450;
+    (function step(now){
+      var k = Math.min(1, (now - t0) / dur);
+      var e = k < .5 ? 2*k*k : 1 - Math.pow(-2*k + 2, 2) / 2;
+      mv.orientation = '0deg 0deg ' + (from + (to - from) * e) + 'deg';
+      if (k < 1) tween = requestAnimationFrame(step);
+    })(t0);
+  }
+  document.getElementById('rotL').onclick = function(){ rotate(-1); };
+  document.getElementById('rotR').onclick = function(){ rotate(1); };
+
+  /* ── 크기 (AR 안에서) ─────────────────────── */
+  document.querySelectorAll('[data-size]').forEach(function(b){
+    b.onclick = function(){
+      sizeMode = b.dataset.size;
+      document.querySelectorAll('[data-size]').forEach(function(x){ x.classList.toggle('on', x === b); });
+      applyScale();
+    };
+  });
+
+  /* AR 화면에서 버튼을 눌러도 공룡이 그쪽으로 옮겨 가지 않게 */
+  document.getElementById('dock').addEventListener('beforexrselect', function(e){ e.preventDefault(); });
+  document.getElementById('info').addEventListener('beforexrselect', function(e){ e.preventDefault(); });
+
+  /* ── AR 버튼 / QR ─────────────────────────── */
+  var isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function updateArButton(){
+    var can = mv.canActivateAR;
+    document.getElementById('arLabel').textContent = can ? 'AR로 보기' : (isMobile ? 'AR 안 됨' : '휴대폰으로 보기');
+  }
+  document.getElementById('arBtn').onclick = function(){
+    Roar.unlock();
+    if (mv.canActivateAR) {
+      sizeMode = 'desk';
+      document.querySelectorAll('[data-size]').forEach(function(x){ x.classList.toggle('on', x.dataset.size === 'desk'); });
+      applyScale();
+      mv.activateAR();
+    } else if (!isMobile) openQR();
+    else toast('이 기기나 브라우저에서는 AR을 쓸 수 없어요.<br>안드로이드는 크롬, 아이폰·아이패드는 사파리에서 열어 주세요.');
+  };
+  var qrPop = document.getElementById('qrPop');
+  qrPop.onclick = function(){ qrPop.classList.remove('open'); };
+  function openQR(){
+    var url = location.href.split('#')[0];
+    if (!document.getElementById('qrImg').firstChild) {
+      var qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+      document.getElementById('qrImg').innerHTML = qr.createSvgTag({cellSize:8, margin:0, scalable:true});
+      document.getElementById('qrUrl').textContent = url;
+    }
+    qrPop.classList.add('open');
+  }
+  setTimeout(updateArButton, 1500);
+
+  mv.addEventListener('ar-status', function(e){
+    if (e.detail.status === 'not-presenting') setTimeout(frame, 300);
+    if (e.detail.status === 'failed') toast('AR을 시작하지 못했어요.<br>밝은 곳에서 다시 해 보세요.');
+  });
+
+  var tt; function toast(h){ var t = document.getElementById('toast'); t.innerHTML = h; t.style.display = 'block'; clearTimeout(tt); tt = setTimeout(function(){ t.style.display = 'none'; }, 4000); }
+
+  /* ── 휴대폰: 공룡 고르기 서랍 ─────────────── */
+  var pw = document.getElementById('pickerWrap');
+  document.getElementById('pickToggle').onclick = function(){ pw.classList.toggle('open'); this.classList.toggle('on', pw.classList.contains('open')); };
+  function closePicker(){ pw.classList.remove('open'); document.getElementById('pickToggle').classList.remove('on'); }
+
+  document.addEventListener('pointerdown', function(){ Roar.unlock(); }, {once:true});
+
+  /* ── 공룡 울음소리 만들기 (Web Audio로 직접 합성 — 저작권 걱정 없음) ── */
+  var Roar = (function(){
+    var ctx = null, master = null, noiseBuf = null, verb = null;
+    function unlock(){
+      if (!ctx) {
+        var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        ctx = new AC();
+        var comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = .003; comp.release.value = .2;
+        master = ctx.createGain(); master.gain.value = .72;
+        master.connect(comp); comp.connect(ctx.destination);
+        // 하얀 잡음
+        noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+        var d = noiseBuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        // 동굴 같은 울림(짧은 잔향)
+        var len = ctx.sampleRate * 1.4, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+        for (var c = 0; c < 2; c++) { var ch = ir.getChannelData(c); for (var j = 0; j < len; j++) ch[j] = (Math.random()*2-1) * Math.pow(1 - j/len, 3); }
+        verb = ctx.createConvolver(); verb.buffer = ir;
+        var wet = ctx.createGain(); wet.gain.value = .22; verb.connect(wet); wet.connect(master);
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+    }
+    function curve(amount){
+      var n = 1024, c = new Float32Array(n);
+      for (var i = 0; i < n; i++) { var x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(x * amount) / Math.tanh(amount); }
+      return c;
+    }
+    // f: [시작, 최고, 끝] 기본 음높이(Hz), peak: 최고점 위치(0~1)
+    var V = {
+      trex:  {calls:[{at:0, dur:2.3, f:[62,108,52], peak:.3}], noise:.55, nf:900, form:[[260,4,1],[620,5,.8],[1250,6,.45],[2400,8,.2]], drive:4, growl:[27,.55], vib:[5,25], vol:1},
+      trice: {calls:[{at:0, dur:1.4, f:[82,118,68], peak:.35}], noise:.4, nf:700, form:[[330,4,1],[780,5,.7],[1600,7,.3]], drive:5, growl:[19,.6], vib:[4,20], vol:.95},
+      stego: {calls:[{at:0, dur:.45, f:[118,140,92], peak:.25},{at:.6, dur:.55, f:[112,134,80], peak:.25}], noise:.45, nf:800, form:[[400,4,1],[920,5,.7],[1900,7,.3]], drive:4, growl:[24,.5], vib:[0,0], vol:.95},
+      raptor:{calls:[{at:0, dur:.28, f:[520,760,600], peak:.5},{at:.36, dur:.95, f:[600,1150,640], peak:.3}], noise:.6, nf:2600, form:[[1700,5,1],[3100,6,.6],[900,4,.3]], drive:3, growl:[46,.5], vib:[9,40], vol:.8},
+      apato: {calls:[{at:0, dur:3.0, f:[58,78,46], peak:.4}], noise:.18, nf:500, form:[[230,6,1],[480,7,.8],[980,8,.4]], drive:2.2, growl:[11,.25], vib:[4.5,22], vol:1},
+      para:  {calls:[{at:0, dur:1.9, f:[118,142,124], peak:.25},{at:2.15, dur:1.2, f:[110,128,100], peak:.3}], noise:.07, nf:600, form:[[290,14,1],[580,14,.9],[870,14,.6],[1160,14,.35]], drive:1.6, growl:[0,0], vib:[5.5,14], vol:.9}
+    };
+    function call(v, c, t0){
+      var T = t0 + c.at, D = c.dur;
+      var out = ctx.createGain(); out.gain.value = 0;
+      out.gain.setValueAtTime(0, T);
+      out.gain.linearRampToValueAtTime(v.vol, T + Math.min(.08, D * .2));
+      out.gain.setValueAtTime(v.vol, T + D * .7);
+      out.gain.exponentialRampToValueAtTime(.0008, T + D);
+      out.connect(master); out.connect(verb);
+
+      // 목소리 떨림(으르렁)
+      var am = ctx.createGain(); am.gain.value = 1 - v.growl[1] / 2;
+      if (v.growl[0]) {
+        var lfo = ctx.createOscillator(); lfo.frequency.value = v.growl[0];
+        var lg = ctx.createGain(); lg.gain.value = v.growl[1] / 2;
+        lfo.connect(lg); lg.connect(am.gain); lfo.start(T); lfo.stop(T + D + .05);
+      }
+      am.connect(out);
+
+      var shaper = ctx.createWaveShaper(); shaper.curve = curve(v.drive); shaper.oversample = '2x';
+      var post = ctx.createGain(); post.gain.value = .55; shaper.connect(post);
+      // 성대 울림통(포먼트)
+      v.form.forEach(function(fm){
+        var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = fm[0]; bp.Q.value = fm[1];
+        var g = ctx.createGain(); g.gain.value = fm[2] * 2.2;
+        post.connect(bp); bp.connect(g); g.connect(am);
+      });
+      var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200; post.connect(lp);
+      var lpg = ctx.createGain(); lpg.gain.value = .35; lp.connect(lpg); lpg.connect(am);
+
+      // 소리의 재료: 톱니파 두 개(살짝 어긋나게) + 잡음
+      var src = ctx.createGain(); src.connect(shaper);
+      [1, 1.012].forEach(function(det, k){
+        var o = ctx.createOscillator(); o.type = k ? 'square' : 'sawtooth';
+        var f = o.frequency;
+        f.setValueAtTime(c.f[0] * det, T);
+        f.linearRampToValueAtTime(c.f[1] * det, T + D * c.peak);
+        f.exponentialRampToValueAtTime(c.f[2] * det, T + D);
+        if (v.vib[0]) {
+          var vl = ctx.createOscillator(); vl.frequency.value = v.vib[0] * (1 + k * .07);
+          var vg = ctx.createGain(); vg.gain.value = 1; vl.connect(vg); vg.connect(o.detune);
+          vg.gain.value = v.vib[1]; vl.start(T); vl.stop(T + D + .05);
+        }
+        var og = ctx.createGain(); og.gain.value = k ? .35 : .6;
+        o.connect(og); og.connect(src); o.start(T); o.stop(T + D + .05);
+      });
+      var nz = ctx.createBufferSource(); nz.buffer = noiseBuf; nz.loop = true;
+      var nbp = ctx.createBiquadFilter(); nbp.type = 'bandpass'; nbp.frequency.value = v.nf; nbp.Q.value = .8;
+      var ng = ctx.createGain(); ng.gain.value = v.noise * 1.6;
+      nz.connect(nbp); nbp.connect(ng); ng.connect(src);
+      nz.start(T, Math.random()); nz.stop(T + D + .05);
+    }
+    var busyUntil = 0;
+    function play(name){
+      unlock(); if (!ctx) return;
+      var v = V[name]; if (!v) return;
+      var t0 = Math.max(ctx.currentTime + .12, busyUntil - .2);
+      v.calls.forEach(function(c){ call(v, c, t0); });
+      var end = 0; v.calls.forEach(function(c){ end = Math.max(end, c.at + c.dur); });
+      busyUntil = t0 + end;
+    }
+    return {play:play, unlock:unlock, voices:V, ctx:function(){ return ctx; }};
+  })();
+  window.Roar = Roar; // 확인용
+})();
+</script>
+</body>
+</html>
