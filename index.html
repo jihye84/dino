@@ -230,6 +230,26 @@
     color:var(--ink);flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:calc(var(--fs)*.8);box-shadow:0 2px 10px rgba(0,0,0,.2)}
   #arFlip svg{width:calc(var(--btn)*.4);height:calc(var(--btn)*.4)}
   #flash{pointer-events:none !important}
+
+  /* ── 다모아에서 왔을 때만 보이는 것 ── */
+  .dmOnly{display:none !important}
+  body.damoa .dmOnly{display:flex !important}
+  body.damoa.photo .dmOnly.noPhoto,
+  body.damoa model-viewer[ar-status="session-started"] .dmOnly.noAr,
+  body.damoa model-viewer[ar-status="object-placed"] .dmOnly.noAr,
+  body.damoa .noDm{display:none !important}
+  #dmBack{position:absolute;top:max(env(safe-area-inset-top),var(--gap));right:max(env(safe-area-inset-right),var(--gap));
+    height:var(--btn);padding:0 calc(var(--gap)*1.6);align-items:center;gap:6px;font-size:var(--fs);font-weight:700;white-space:nowrap}
+  #dmBack svg{width:1.3em;height:1.3em}
+  #selfieBtn{background:var(--accent);color:#fff;box-shadow:none;flex-grow:1.6;flex-direction:row;gap:8px;font-size:var(--fs);white-space:nowrap}
+  #shotSend{flex-grow:1.8;font-size:calc(var(--fs)*1.15)}
+  body.damoa .shotBar .b{height:calc(var(--btn)*1.2)}
+  #shotSend:disabled{opacity:.7}
+  /* 첫 화면은 손가락으로 끌어 돌리면 되니, 돌리기 단추 자리를 큰 단추 둘에 줘요 (AR·사진에서는 그대로) */
+  body.damoa:not(.photo) model-viewer:not([ar-status="session-started"]):not([ar-status="object-placed"]) .rot{display:none !important}
+  #dmCover{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;text-align:center;
+    background:#1f2a24;color:#fff;font-size:clamp(30px,8vmin,80px);font-weight:800;line-height:1.35}
+  #dmCover.on{display:flex}
   body.shot #credit{display:none}
   @media (prefers-reduced-motion:reduce){ .b,.dino{transition:none} }
 </style>
@@ -258,17 +278,20 @@
 
     <button id="arShutter" class="arOnly" aria-label="사진 찍기"><span></span></button>
     <button id="arFlip" class="arOnly" aria-label="앞 카메라로 바꾸기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 12.5a3 3 0 0 1 5.5-1.5M15 14a3 3 0 0 1-5.5 1.5"/><path d="M14.5 9v2h-2M9.5 17v-2h2"/></svg><b>셀카</b></button>
-    <div id="toast" role="status" style="pointer-events:none !important;position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:30;display:none;max-width:86vw;padding:16px 20px;border-radius:16px;background:rgba(31,42,36,.92);color:#fff;font:600 16px/1.5 system-ui,sans-serif;text-align:center;white-space:nowrap"></div>
+    <div id="toast" role="status" style="pointer-events:none !important;position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:35;display:none;max-width:86vw;padding:16px 20px;border-radius:16px;background:rgba(31,42,36,.92);color:#fff;font:600 16px/1.5 system-ui,sans-serif;text-align:center;white-space:nowrap"></div>
+    <button id="dmBack" class="card dmOnly noAr noPhoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>다모아</button>
     <div id="flash"></div>
     <div id="shotPop" role="dialog" aria-label="찍은 사진">
       <button id="shotClose" aria-label="돌아가기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <img id="shotImg" alt="찍은 공룡 사진">
       <div class="shotBar">
         <button class="b" id="shotAgain"><span id="shotBackLabel">AR로 돌아가기</span></button>
-        <button class="b" id="shotShare" hidden>보내기</button>
-        <a class="b on" id="shotSave" download>저장하기</a>
+        <button class="b noDm" id="shotShare" hidden>보내기</button>
+        <a class="b on noDm" id="shotSave" download>저장하기</a>
+        <button class="b on dmOnly" id="shotSend">선생님께 보내기</button>
       </div>
     </div>
+    <div id="dmCover" role="alert"></div>
     <div id="dock">
       <div id="pickerWrap" class="card"><div id="picker"></div></div>
 
@@ -283,7 +306,7 @@
       </div>
 
       <div class="row card" id="viewRow">
-        <div class="pair">
+        <div class="pair rot">
           <button class="b" id="rotL" aria-label="왼쪽으로 돌리기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 3v4.5h4.5"/></svg>돌리기</button>
           <button class="b" id="rotR" aria-label="오른쪽으로 돌리기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 3v4.5h-4.5"/></svg>돌리기</button>
         </div>
@@ -295,6 +318,7 @@
         <button class="b photoOnly" id="flipBtn" aria-label="카메라 바꾸기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 12.5a3 3 0 0 1 5.5-1.5M15 14a3 3 0 0 1-5.5 1.5"/><path d="M14.5 9v2h-2M9.5 17v-2h2"/></svg>앞·뒤</button>
         <button class="photoOnly" id="shutter" aria-label="사진 찍기"><span></span></button>
         <button class="b photoOnly" id="photoClose" aria-label="사진 모드 끝내기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>끝내기</button>
+        <button class="b dmOnly noAr noPhoto" id="selfieBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>셀카 찍기</button>
         <button class="b ar noAr noPhoto" id="arBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9z"/><path d="M12 11l8-4.5M12 11v9M12 11L4 6.5"/></svg><span id="arLabel">AR로 보기</span></button>
       </div>
       <div id="sizeTip" class="arOnly card" style="padding:6px 12px"></div>
@@ -525,7 +549,7 @@
 
   /* AR 화면에서 버튼을 눌러도 공룡이 그쪽으로 옮겨 가지 않게 */
   document.getElementById('dock').addEventListener('beforexrselect', function(e){ e.preventDefault(); });
-  ['info','shotPop','arShutter','arFlip','toast'].forEach(function(id){ document.getElementById(id).addEventListener('beforexrselect', function(e){ e.preventDefault(); }); });
+  ['info','shotPop','arShutter','arFlip','toast','dmCover'].forEach(function(id){ document.getElementById(id).addEventListener('beforexrselect', function(e){ e.preventDefault(); }); });
 
   /* ── AR 버튼 / QR ─────────────────────────── */
   var isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -546,7 +570,7 @@
   var qrPop = document.getElementById('qrPop');
   qrPop.onclick = function(){ qrPop.classList.remove('open'); };
   function openQR(){
-    var url = location.href.split('#')[0];
+    var url = location.href.split(/[?#]/)[0];
     if (!document.getElementById('qrImg').firstChild) {
       var qr = qrcode(0, 'M'); qr.addData(url); qr.make();
       document.getElementById('qrImg').innerHTML = qr.createSvgTag({cellSize:8, margin:0, scalable:true});
@@ -734,12 +758,13 @@
         var now = new Date(), p = function(n){ return (n < 10 ? '0' : '') + n; };
         var name = '공룡사진-' + now.getFullYear() + p(now.getMonth()+1) + p(now.getDate()) + '-' + p(now.getHours()) + p(now.getMinutes()) + p(now.getSeconds()) + '.jpg';
         document.getElementById('shotImg').src = shotURL;
+        document.getElementById('shotSend').textContent = '선생님께 보내기';
         var a = document.getElementById('shotSave'); a.href = shotURL; a.download = name;
         var file = null; try { file = new File([blob], name, { type:'image/jpeg' }); } catch (e) {}
         var share = document.getElementById('shotShare');
         share.hidden = !(file && navigator.canShare && navigator.canShare({ files:[file] }));
         share.onclick = function(){ navigator.share({ files:[file] }).catch(function(){}); };
-        document.getElementById('shotBackLabel').textContent = isAR() ? 'AR로 돌아가기' : '카메라로 돌아가기';
+        document.getElementById('shotBackLabel').textContent = DM ? '다시 찍기' : isAR() ? 'AR로 돌아가기' : '카메라로 돌아가기';
         document.getElementById('shotPop').classList.add('open'); document.body.classList.add('shot');
       }, 'image/jpeg', .92);
   }
@@ -783,6 +808,45 @@
   function closeShot(){ document.getElementById('shotPop').classList.remove('open'); document.body.classList.remove('shot'); }
   document.getElementById('shotAgain').onclick = closeShot;
   document.getElementById('shotClose').onclick = closeShot;
+
+  /* ── 다모아(jihye84/damoa)에서 왔을 때: 찍은 사진을 선생님께 바로 보내기 ──
+     주소가 ?damoa=과제번호 일 때만 켜져요. 그냥 열면 아무것도 달라지지 않아요. */
+  var DM = (/[?&]damoa=([0-9a-f-]{36})(?:&|$)/i.exec(location.search) || [])[1] || null;
+  if (DM) (function(){
+    document.body.classList.add('damoa');
+    var $id = function(x){ return document.getElementById(x); };
+    var send = $id('shotSend'), cover = $id('dmCover'), leaving = false, sending = false, B = null;
+    var ready = import('../damoa/js/bridge.js?t=' + Date.now()).then(function(m){ B = m; return m.connect(DM); });
+    function leave(ms){
+      if (leaving) return; leaving = true;
+      setTimeout(function(){ stopCam(); mv.__exitAR = true; location.replace(B ? B.homeUrl() : '../damoa/join.html'); }, ms || 0);
+    }
+    ready.then(function(d){
+      d.watch(function(mode){
+        if (leaving) return;
+        var msg = { look_front:'모두<br>앞을 보세요', locked:'잠깐 멈춰요', closed:'이 활동은 끝났어요', ended:'수업이 끝났어요', kicked:'이름을 다시 골라요' }[mode];
+        cover.innerHTML = msg || ''; cover.classList.toggle('on', !!msg);
+        if (mode === 'closed' || mode === 'ended' || mode === 'kicked') leave(1800);
+      });
+    }).catch(function(e){
+      toast(B ? B.errMsg(e) : '다모아에 연결하지 못했어요.<br>다시 들어와 주세요.'); leave(2500);
+    });
+    $id('dmBack').onclick = function(){ leave(); };
+    $id('selfieBtn').onclick = function(){ openPhoto('user'); };
+    send.onclick = function(){
+      if (sending || leaving || !shotBlob) return;
+      sending = true; send.disabled = true; $id('shotAgain').disabled = true; $id('shotClose').disabled = true;
+      send.textContent = '보내는 중…';
+      var blob = shotBlob;
+      ready.then(function(d){ return d.send(blob); }).then(function(){
+        send.textContent = '보냈어요!'; leave(900);
+      }).catch(function(e){
+        sending = false; send.disabled = false; $id('shotAgain').disabled = false; $id('shotClose').disabled = false;
+        send.textContent = '다시 보내기';
+        toast(B ? B.errMsg(e) : '인터넷 연결을 확인해 주세요.');
+      });
+    };
+  })();
 
   /* ── 휴대폰: 공룡 고르기 서랍 ─────────────── */
   var pw = document.getElementById('pickerWrap');
