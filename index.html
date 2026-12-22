@@ -245,6 +245,10 @@
   #shotSend{flex-grow:1.8;font-size:calc(var(--fs)*1.15)}
   body.damoa .shotBar .b{height:calc(var(--btn)*1.2)}
   #shotSend:disabled{opacity:.7}
+  /* 한 장 보낸 뒤: 더 찍을지, 다 했는지 */
+  #shotDone{display:none;flex:none;color:#fff;font-size:clamp(22px,5vmin,40px);font-weight:800;text-align:center;white-space:nowrap}
+  #shotPop.sent #shotDone{display:block}
+  #shotPop.sent #shotClose{display:none}
   /* 첫 화면은 손가락으로 끌어 돌리면 되니, 돌리기 단추 자리를 큰 단추 둘에 줘요 (AR·사진에서는 그대로) */
   body.damoa:not(.photo) model-viewer:not([ar-status="session-started"]):not([ar-status="object-placed"]) .rot{display:none !important}
   #dmCover{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;text-align:center;
@@ -284,6 +288,7 @@
     <div id="shotPop" role="dialog" aria-label="찍은 사진">
       <button id="shotClose" aria-label="돌아가기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <img id="shotImg" alt="찍은 공룡 사진">
+      <div id="shotDone" role="status"></div>
       <div class="shotBar">
         <button class="b" id="shotAgain"><span id="shotBackLabel">AR로 돌아가기</span></button>
         <button class="b noDm" id="shotShare" hidden>보내기</button>
@@ -758,7 +763,7 @@
         var now = new Date(), p = function(n){ return (n < 10 ? '0' : '') + n; };
         var name = '공룡사진-' + now.getFullYear() + p(now.getMonth()+1) + p(now.getDate()) + '-' + p(now.getHours()) + p(now.getMinutes()) + p(now.getSeconds()) + '.jpg';
         document.getElementById('shotImg').src = shotURL;
-        document.getElementById('shotSend').textContent = '선생님께 보내기';
+        document.getElementById('shotSend').textContent = '선생님께 보내기'; document.getElementById('shotPop').classList.remove('sent');
         var a = document.getElementById('shotSave'); a.href = shotURL; a.download = name;
         var file = null; try { file = new File([blob], name, { type:'image/jpeg' }); } catch (e) {}
         var share = document.getElementById('shotShare');
@@ -835,11 +840,18 @@
     $id('selfieBtn').onclick = function(){ openPhoto('user'); };
     send.onclick = function(){
       if (sending || leaving || !shotBlob) return;
+      if ($id('shotPop').classList.contains('sent')) { leave(); return; }   // '다 했어요'
       sending = true; send.disabled = true; $id('shotAgain').disabled = true; $id('shotClose').disabled = true;
       send.textContent = '보내는 중…';
       var blob = shotBlob;
-      ready.then(function(d){ return d.send(blob); }).then(function(){
-        send.textContent = '보냈어요!'; leave(900);
+      ready.then(function(d){ return d.send(blob); }).then(function(r){
+        // 더 보낼 수 있으면 여기서 이어서 찍고, 다 찼으면 다모아로 돌아가요
+        if (!r || r.count >= r.max) { send.textContent = '보냈어요!'; leave(900); return; }
+        sending = false; send.disabled = false; $id('shotAgain').disabled = false; $id('shotClose').disabled = false;
+        $id('shotDone').textContent = '보냈어요! ' + r.count + ' / ' + r.max + '장';
+        $id('shotBackLabel').textContent = '한 장 더 찍기';
+        send.textContent = '다 했어요';
+        $id('shotPop').classList.add('sent');
       }).catch(function(e){
         sending = false; send.disabled = false; $id('shotAgain').disabled = false; $id('shotClose').disabled = false;
         send.textContent = '다시 보내기';
