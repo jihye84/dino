@@ -141,7 +141,7 @@
     #dock .pair{display:flex;gap:var(--gap)}
     #dock .pair .b{flex:1;justify-content:center;flex-direction:column;gap:2px;font-size:calc(var(--fs)*.85);height:calc(var(--btn)*1.15)}
     #dock .b.ar{white-space:nowrap;font-size:calc(var(--fs)*.9);gap:6px;padding:0 6px}
-    #dock .pair.sz .arOnly{display:none} #dock .pair.sz .b{height:var(--btn);flex-direction:row;justify-content:flex-start;gap:10px;font-size:var(--fs)}
+    #dock .pair.sz {display:none}
     #pickerWrap{position:fixed;left:max(env(safe-area-inset-left),var(--gap));top:50%;transform:translateY(-50%)}
     #picker{flex-direction:column;width:calc(var(--btn)*2.5);padding:var(--gap)}
     .dino{flex:none;flex-direction:row;gap:8px;padding:4px 10px 4px 4px;font-size:calc(var(--fs)*.95);justify-content:flex-start}
@@ -329,7 +329,6 @@
           <button class="b arOnly" data-size="desk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 10h18M5 10v9M19 10v9"/><path d="M9 10V7l3-2 3 2v3"/></svg>책상 크기</button>
           <button class="b arOnly" data-size="real"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 21h18M6 21V8l5-5 3 4 4 1v13"/></svg>진짜 크기</button>
           <button class="b arOnly" id="replaceBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span id="replaceLabel">다시 놓기</span></button>
-          <button class="b noPhoto" id="kidBtn" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="2.4"/><path d="M8 10v6M5.5 21L8 16l2.500 5M4.500 12.500h7"/><path d="M17 3v18M15 3h4M15 21h4M16 9h2M16 15h2"/></svg>키 비교</button>
         </div>
         <button class="b photoOnly" id="poseBtn" aria-label="공룡 모습 바꾸기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/><circle cx="12" cy="12" r="3.200"/></svg><span id="poseLabel">얼굴</span></button>
         <button class="b photoOnly" id="flipBtn" aria-label="카메라 바꾸기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 12.5a3 3 0 0 1 5.5-1.5M15 14a3 3 0 0 1-5.5 1.5"/><path d="M14.5 9v2h-2M9.5 17v-2h2"/></svg>앞·뒤</button>
@@ -366,33 +365,33 @@
     head:'<circle cx="8" cy="12" r="5"/><path d="M15 12h6M17 8l4 4-4 4"/>'
   };
   // real: 실제 몸길이(m, 대략) — 모델 파일도 이 크기로 맞춰 둠, desk: 책상에 놓을 때 몸길이(m)
-  // heavy: 움직임 빠르기(클수록 느리고 묵직하게) · face: 모델이 바라보는 쪽(도) · turn: AR에서 살짝 비스듬히 서기(도)
+  // heavy: 움직임 빠르기(클수록 느리고 묵직하게) · face: 모델이 바라보는 쪽(도) · stand: 발을 디딘 한가운데 [좌우,앞뒤](m), at: AR에서 발이 얼마나 앞에 서나(m), turn: 멈출 때 비스듬히 트는 각도(도)
   // head·foot: 머리와 앞발 자리(m), hl: 머리 길이(m), tall: 키(m), box: 놓이는 자리 [왼쪽,오른쪽,높이,뒤,앞](m) — 모델에서 잰 값
-  // walk: 걸어오기 — ts 빠르기, v 동작이 원래 빠르기일 때 나아가는 속도(m/s), per 한 걸음 묶음(초), hit 발이 닿는 순간(초), far 얼마나 멀리서 오나(m)
+  // walk: 걸어오기 — ts 빠르기, v 동작이 원래 빠르기일 때 나아가는 속도(m/s), per 한 걸음 묶음(초), hit 발이 닿는 순간(초), far 얼마나 멀리서 오나(m), drop 발이 뜨는 동작이면 그만큼 내리기(m)
   // moves: 동작 버튼(최대 4개) — once: 한 번만 하고 원래 동작으로, pingpong: 앞뒤로 오가며 반복
   var DINOS = [
     {id:'TRex', name:'티라노사우루스', short:'티라노', fact:'고기를 먹어요 · 몸길이 약 12m', real:12, desk:0.40, voice:'trex',
-      heavy:.75, head:[0,4.0,4.6], hl:2.2, bone:'bn_Head10_10', off:[18.28,94.25,0], foot:[.9,0,.25], box:[-1.56,1.55,4.71,-6.34,5.66], tall:4.7, walk:{clip:'run', ts:.5, v:10, per:1.333, hit:[.12,.81], far:24},
+      stand:[0,.25], at:4, turn:50, heavy:.75, head:[0,4.0,4.6], hl:2.2, bone:'bn_Head10_10', off:[18.28,94.25,0], foot:[.9,0,.25], box:[-1.56,1.55,4.71,-6.34,5.66], tall:4.7, walk:{clip:'run', ts:.5, v:10, per:1.333, hit:[.12,.81], far:16, drop:.12},
       moves:[{k:'idle',label:'가만히',clip:'idle'},{k:'run',label:'달리기',clip:'run'},{k:'bite',label:'물기',clip:'bite_short',once:true},{k:'tail',label:'꼬리 치기',clip:'attack_tail',once:true}],
       roar:{clip:'roar_short', once:true, delay:0.45}},
     {id:'Triceratops', name:'트리케라톱스', short:'트리케라', fact:'풀을 먹어요 · 몸길이 약 9m', real:9, desk:0.34, voice:'trice',
-      heavy:.75, head:[0,2.35,2.8], hl:2.2, foot:[.9,0,1.25], box:[-1.24,1.25,3.89,-4.11,4.57], tall:3.9,
+      stand:[0,1.2], at:4, turn:40, heavy:.75, head:[0,2.35,2.8], hl:2.2, foot:[.9,0,1.25], box:[-1.24,1.25,3.89,-4.11,4.57], tall:3.9,
       moves:[{k:'idle',label:'가만히',clip:'Armature|idle'},{k:'eat',label:'풀 먹기',clip:'Armature|eating',once:true}],
       roar:{clip:'Armature|bite', once:true, delay:0.3}},
     {id:'Stegosaurus', name:'스테고사우루스', short:'스테고', fact:'풀을 먹어요 · 몸길이 약 9m', real:9, desk:0.34, voice:'stego',
-      heavy:.6, head:[0,2.4,1.9], hl:1.1, foot:[.6,0,.15], box:[-1.06,1.59,4.74,-6.26,2.68], tall:4.7, walk:{clip:'Walk', ts:.7, v:1.9, per:1.208, hit:[.59,1.14], far:8},
+      stand:[0,.15], at:3.4, turn:50, heavy:.6, head:[0,2.4,1.9], hl:1.1, foot:[.6,0,.15], box:[-1.06,1.59,4.74,-6.26,2.68], tall:4.7, walk:{clip:'Walk', ts:.7, v:1.9, per:1.208, hit:[.59,1.14], far:8},
       moves:[{k:'idle',label:'가만히',clip:'IdleA'},{k:'walk',label:'걷기',clip:'Walk'},{k:'run',label:'달리기',clip:'Run'},{k:'tail',label:'꼬리 치기',clip:'TailWhip',once:true}],
       roar:{clip:'Roar', once:true, delay:0.3}},
     {id:'Velociraptor', name:'벨로키랍토르', short:'랍토르', fact:'고기를 먹어요 · 몸길이 약 2m', real:2, desk:0.24, voice:'raptor',
-      heavy:1, head:[0,.88,.62], hl:.34, foot:[.2,0,-.07], box:[-.27,.31,.96,-1.06,.8], tall:.96, walk:{clip:'Walk', ts:1, v:1.25, per:1.29, hit:[.48,1.15], far:6},
+      stand:[0,0], at:1.9, turn:35, heavy:1, head:[0,.88,.62], hl:.34, foot:[.2,0,-.07], box:[-.27,.31,.96,-1.06,.8], tall:.96, walk:{clip:'Walk', ts:1, v:1.25, per:1.29, hit:[.48,1.15], far:6},
       moves:[{k:'idle',label:'가만히',clip:'Idle_02'},{k:'walk',label:'걷기',clip:'Walk'},{k:'run',label:'달리기',clip:'Sprint'},{k:'bite',label:'물기',clip:'Bite_01',once:true}],
       roar:{clip:'Roar_01', once:true, delay:0.25}},
     {id:'Brachiosaurus', name:'브라키오사우루스', short:'브라키오', fact:'풀을 먹어요 · 몸길이 약 22m', real:22, desk:0.50, voice:'apato',
-      heavy:.6, face:-90, turn:25, head:[-10.1,6.3,-1.4], hl:4.2, bone:'Bip001_Head_7_8', foot:[-.2,0,.9], box:[-10.55,12.71,5.85,-3.79,1.84], tall:5.85,
+      stand:[1.8,0], at:6, turn:70, heavy:.6, face:-90, head:[-9.3,6.5,-1.7], hl:4.2, bone:'Bip001_Head_7_8', foot:[.1,0,.95], box:[-9.91,13.55,5.12,-4.15,1.56], tall:5.1,
       moves:[{k:'idle',label:'가만히',clip:'idle',pingpong:true}],
       roar:null},
     {id:'Pachycephalosaurus', name:'파키케팔로사우루스', short:'파키', fact:'박치기를 잘해요 · 몸길이 약 4.5m', real:4.5, desk:0.30, voice:'pachy',
-      heavy:.85, head:[0,2.15,1.3], hl:.8, foot:[.3,0,-.25], box:[-1.31,.62,2.52,-2.48,1.7], tall:2.5, walk:{clip:'Walk', ts:.85, v:1.05, per:1.62, hit:[.79,1.54], far:5},
+      stand:[0,-.2], at:2.6, turn:35, heavy:.85, head:[0,2.15,1.3], hl:.8, foot:[.3,0,-.25], box:[-1.31,.62,2.52,-2.48,1.7], tall:2.5, walk:{clip:'Walk', ts:.85, v:1.05, per:1.62, hit:[.79,1.54], far:5},
       moves:[{k:'idle',label:'가만히',clip:'IdleA'},{k:'walk',label:'걷기',clip:'Walk'},{k:'run',label:'달리기',clip:'Run'},{k:'head',label:'박치기',clip:'Headbutt',once:true}],
       roar:{clip:'Roar', once:true, delay:0.3}}
   ];
@@ -425,64 +424,15 @@
     document.body.classList.toggle('real', sizeMode === 'real');
     document.getElementById('replaceLabel').textContent = sizeMode === 'real' ? '부르기' : '다시 놓기';
     mv.arScale = sizeMode === 'real' ? 'fixed' : 'auto';   // 진짜 크기는 두 손가락으로도 바뀌지 않아요
+    mv.shadowSoftness = isAR() && sizeMode === 'real' ? .3 : .7;   // 진짜 크기에서는 발밑 그림자를 또렷하게
     mv.timeScale = isAR() && sizeMode === 'desk' ? 1 : cur.heavy;
-    placeKid();
     if (sizeMode === 'real') tip.textContent = '제자리에서 고개를 들어 올려다보세요';
     else tip.textContent = '세우고 싶은 바닥·책상을 톡 누르면 그리로 가요';
   }
 
-  /* ── 키 비교: 앞발 옆에 1학년 아이(120cm) 그림자 ── */
-  var scene = null, kid = null, kidOn = true;
+  var scene = null;
   function getScene(){ return scene || (scene = Object.getOwnPropertySymbols(mv).map(function(k){ return mv[k]; }).filter(function(o){ return o && o.isScene; })[0] || null); }
-  var KID = 1.2;
-  function makeKid(){
-    var T = window.__T3; if (!T || !getScene()) return null;
-    var c = document.createElement('canvas'); c.width = 384; c.height = 640;   // 아래 480px가 120cm
-    var g = c.getContext('2d'), x = 192;
-    g.lineCap = g.lineJoin = 'round';
-    function body(col, grow){
-      g.strokeStyle = g.fillStyle = col;
-      g.beginPath(); g.arc(x, 222, 58 + grow, 0, 7); g.fill();                                  // 머리
-      g.lineWidth = 96 + grow * 2; g.beginPath(); g.moveTo(x, 346); g.lineTo(x, 432); g.stroke();   // 몸
-      g.lineWidth = 34 + grow * 2;
-      g.beginPath(); g.moveTo(x - 40, 326); g.lineTo(x - 88, 410); g.stroke();                       // 내린 팔
-      g.beginPath(); g.moveTo(x + 40, 326); g.lineTo(x + 92, 282); g.lineTo(x + 104, 216); g.stroke();   // 흔드는 팔
-      g.lineWidth = 42 + grow * 2;
-      g.beginPath(); g.moveTo(x - 25, 470); g.lineTo(x - 27, 612 - grow); g.moveTo(x + 25, 470); g.lineTo(x + 27, 612 - grow); g.stroke();
-    }
-    body('#fff', 7); body('#1d6b52', 0);
-    g.font = '800 58px "Noto Sans KR",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 14;
-    g.strokeStyle = '#fff'; g.strokeText('1학년 120cm', x, 120, 372); g.fillStyle = '#1d6b52'; g.fillText('1학년 120cm', x, 120, 372);
-    var tex = new T.Tex(c); tex.colorSpace = 'srgb';
-    var m = new T.Mesh(new T.Plane(KID * 384 / 480, KID * 640 / 480), new T.Basic({ map: tex, transparent: true, side: 2, toneMapped: false, depthWrite: false }));
-    m.material.map = tex; m.material.transparent = true; m.material.side = 2; m.material.toneMapped = false; m.material.alphaTest = .05;
-    m.raycast = function(){};
-    getScene().target.add(m);
-    return m;
-  }
   function yawed(p){ var a = yaw * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c]; }
-  function placeKid(){
-    if (!kid) kid = makeKid();
-    if (!kid) return;
-    var s = isAR() && sizeMode === 'real' ? 1 : cur.desk / cur.real;
-    var show = kidOn && !document.body.classList.contains('photo') && !(isAR() && sizeMode !== 'real');
-    kid.visible = show;
-    // 앞발에서 바깥쪽으로 한 걸음 옆
-    var side = Math.min(.95, .4 + cur.tall * .12), f = (cur.face || 0) * Math.PI / 180, out = cur.face ? [0, 0, 1] : [1, 0, 0];
-    var p = yawed([cur.foot[0] + out[0] * side + Math.sin(f) * .5, 0, cur.foot[2] + out[2] * side + Math.cos(f) * .5]);
-    var up = KID * 640 / 480 / 2 - KID * 8 / 480;   // 발끝이 바닥에 닿게
-    kid.position.set(p[0] * s, up * s, p[2] * s);
-    kid.scale.set(s, s, s);
-    turnKid();
-    if (scene.queueRender) scene.queueRender();
-  }
-  function turnKid(){   // 그림자는 늘 보는 사람을 향해요
-    if (!kid || !kid.visible || isAR()) return;
-    kid.rotation.y = mv.getCameraOrbit().theta;
-  }
-  mv.addEventListener('camera-change', turnKid);
-  document.getElementById('kidBtn').onclick = function(){ kidOn = !kidOn; this.classList.toggle('on', kidOn); this.setAttribute('aria-pressed', kidOn); placeKid(); };
-  document.getElementById('kidBtn').classList.add('on');
   applyScale();
 
   /* 조작판에 가리지 않게 공룡을 빈 곳 가운데에 맞추기 (AR 밖에서만) */
@@ -617,7 +567,7 @@
       var k = Math.min(1, (now - t0) / dur);
       var e = k < .5 ? 2*k*k : 1 - Math.pow(-2*k + 2, 2) / 2;
       mv.orientation = '0deg 0deg ' + (from + (to - from) * e) + 'deg';
-      if (k >= 1) { placeKid(); if (document.body.classList.contains('photo') && aimAt) moveTo(aimAt[0], aimAt[1]); }
+      if (k >= 1) { if (document.body.classList.contains('photo') && aimAt) moveTo(aimAt[0], aimAt[1]); }
       if (k < 1) tween = requestAnimationFrame(step);
     })(t0);
   }
@@ -681,8 +631,7 @@
     if (yaw) { if (tween) cancelAnimationFrame(tween); yaw = 0; mv.orientation = '0deg 0deg 0deg'; }
     mv.classList.remove('too-close');
     clearTimeout(segT); shotId++; oneShot = false;
-    W8 = { st:'find', t0:performance.now(), floor:false, asked:false };
-    placeKid();
+    W8 = { st:'find', t0:performance.now() };
   }
   function endWalk(){
     if (!W8) return;
@@ -701,8 +650,7 @@
   }
   mv.addEventListener('ar-tap-place', function(){ if (W8 && W8.st !== 'find') endWalk(); });
   mv.addEventListener('ar-status', function(e){
-    if (e.detail.status === 'session-started') { arReady = false; arN = 0; if (sizeMode === 'real') summon(); }
-    if (e.detail.status === 'object-placed' && W8) W8.floor = true;
+    if (e.detail.status === 'session-started') { arReady = false; arN = 0; Floor.reset(); if (sizeMode === 'real') summon(); }
     if (e.detail.status === 'not-presenting') { arReady = false; endWalk(); applyScale(); }
   });
   // AR을 거치면 model-viewer가 공룡 크기를 엉뚱하게 재서 그림자와 구도가 어긋나요 → 미리 재 둔 값으로 바로잡기
@@ -721,6 +669,39 @@
       return true;
     }
   }
+  /* ── 바닥 찾기: 한 번 잡고 끝내지 않고 AR 내내 다시 재요 ──
+     책상처럼 높은 면이 먼저 잡혀도, 더 낮은 진짜 바닥이 보이면 그리로 내려가요. */
+  var Floor = (function(){
+    var src = null, asking = false, bins = {}, y = null;
+    function reset(){ try { src && src.cancel(); } catch (e) {} src = null; asking = false; bins = {}; y = null; }
+    function ask(ar){
+      var se = ar.currentSession; if (!se || !se.requestHitTestSource) return;
+      asking = true;
+      se.requestReferenceSpace('viewer').then(function(sp){
+        var a = 25 * Math.PI / 180;
+        return se.requestHitTestSource({ space: sp, offsetRay: new XRRay(new DOMPoint(0, 0, 0), { x: 0, y: -Math.sin(a), z: -Math.cos(a) }) });
+      }).then(function(h){ src = h; }).catch(function(){});
+    }
+    function look(ar, cy){
+      if (!src) { if (!asking) ask(ar); return y; }
+      var hs; try { hs = ar.frame.getHitTestResults(src); } catch (e) { return y; }
+      var ref = ar.threeRenderer.xr.getReferenceSpace();
+      for (var i = 0; i < hs.length; i++) {
+        var p = hs[i].getPose(ref); if (!p) continue;
+        var m = p.transform.matrix, h = cy - m[13];
+        if (m[5] < .9 || h < .45 || h > 2.6) continue;          // 눕지 않은 면, 말이 안 되는 높이는 빼요
+        var k = Math.round(m[13] / .06), b = bins[k] || (bins[k] = { n: 0, y: m[13] });
+        b.n = Math.min(60, b.n + 1); b.y += (m[13] - b.y) * .1;
+      }
+      // 충분히 여러 번 잡힌 면 가운데 가장 낮은 것이 바닥
+      var low = null;
+      Object.keys(bins).forEach(function(k){ var b = bins[k]; if (b.n >= 8 && (low === null || b.y < low)) low = b.y; });
+      if (low !== null) y = low;
+      return y;
+    }
+    return { reset: reset, look: look };
+  })();
+  function ease(k){ k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }
   // AR 화면이 그려질 때마다 한 번씩 (model-viewer에 넣어 둔 고리)
   mv.__tick = function(ar, sc){
     scene = sc;
@@ -728,38 +709,37 @@
     if (!sc) return;
     var pv = sc.scenePivot, cam = sc.getCamera(), m = cam.matrixWorld.elements, cx = m[12], cy = m[13], cz = m[14];
     if (sizeMode === 'real') { ar.goalScale = 1; if (Math.abs(pv.scale.x - 1) > .001) pv.scale.set(1, 1, 1); }
-    if (kid && kid.visible) {
-      var kw = kid.matrixWorld.elements;
-      kid.rotation.y = Math.atan2(cx - kw[12], cz - kw[14]) - Math.atan2(pv.matrixWorld.elements[8], pv.matrixWorld.elements[0]);
-    }
     if (arReady && mv.loaded && ++arN % 6 === 0) fixBox();
-    if (!W8 || !ar.initialized) return;
-    var now = performance.now();
+    if (!ar.initialized) return;
+    var now = performance.now(), floor = sizeMode === 'real' ? Floor.look(ar, cy) : null;
+    if (!W8) {
+      // 다 온 뒤에도 바닥을 더 정확히 알게 되면 살며시 맞춰요
+      if (floor !== null && arReady && !ar.isTranslating && Math.abs(ar.goalPosition.y - floor) > .01) {
+        var ny = ar.goalPosition.y + (floor - ar.goalPosition.y) * .12;
+        ar.goalPosition.y = ny; pv.position.y = ny; sc.setShadowOffset(0);
+      }
+      return;
+    }
     if (W8.st === 'find') {
       pv.visible = false;
-      if (!W8.asked) { W8.asked = true; W8.first = !!ar.initialHitSource; if (!W8.first) ar.bringToFront(3); return; }
-      if (!W8.floor && now - W8.t0 < 9000) return;
-      if (!arReady || now - W8.t0 < 600) return;
-      // 책상 높이가 잡히면 큰 공룡이 공중에 서니까, 그럴 땐 아이가 든 높이에서 바닥을 어림해요
-      var fy = ar.goalPosition.y;
-      if (!W8.floor || cy - fy < .6 || cy - fy > 2.4) fy = cy - 1.1;
+      if (!arReady || now - W8.t0 < 1200) return;
+      // 바닥이 아직이거나 책상 높이뿐이면 조금 더 기다려요
+      if (floor === null && now - W8.t0 < 12000) return;
+      if (floor !== null && cy - floor < .85 && now - W8.t0 < 4000) return;
       // 화면이 보는 쪽(바닥에 평행하게)
       var dx = -m[8], dz = -m[10], L = Math.hypot(dx, dz);
       if (L < .2) { dx = m[4] * (m[9] > 0 ? 1 : -1); dz = m[6] * (m[9] > 0 ? 1 : -1); L = Math.hypot(dx, dz) || 1; }   // 바닥을 똑바로 내려다볼 때
-      dx /= L; dz /= L;
-      // 올려다봤을 때 얼굴이 보이는 거리: 머리까지의 각도가 32도를 넘지 않게
-      var gap = Math.max(1.5 + Math.min(2.2, cur.hl), (cur.head[1] - (cy - fy)) / Math.tan(32 * Math.PI / 180));
-      var psi = Math.atan2(-dx, -dz) + ((cur.turn || 0) - (cur.face || 0)) * Math.PI / 180;
-      var t = sc.getTarget(), hx = cur.head[0] - t.x, hz = cur.head[2] - t.z, c = Math.cos(psi), s = Math.sin(psi);
-      W8.end = [cx + dx * gap - (hx * c + hz * s), cz + dz * gap - (-hx * s + hz * c)];
-      W8.dir = [dx, dz]; W8.fy = fy; W8.t = 0; W8.last = now; W8.ph = null; W8.n = 0;
+      W8.fy = floor !== null ? floor : cy - 1.3;
+      W8.foot = [cx + dx / L * cur.at, cz + dz / L * cur.at];   // 발을 디딜 곳: 방 안에 들어오게 가까이
+      W8.base = Math.atan2(-dx, -dz);                              // 나를 바라보는 방향
+      W8.t = 0; W8.last = now; W8.ph = null; W8.n = 0;
       ar.initialHitSource && ar.initialHitSource.cancel && ar.initialHitSource.cancel(); ar.initialHitSource = null;
-      ar.goalYaw = psi; pv.quaternion.set(0, Math.sin(psi / 2), 0, Math.cos(psi / 2));
       ar.placementBox && (ar.placementBox.show = false);
       W8.st = cur.walk ? 'walk' : 'boom';
       if (cur.walk) { mv.animationName = cur.walk.clip; mv.timeScale = cur.walk.ts; mv.play(); }
       mv.classList.add('hint-done');
     }
+    if (floor !== null) W8.fy += (floor - W8.fy) * .12;
     var dt = Math.min(.1, (now - W8.last) / 1000); W8.last = now; W8.t += dt;
     if (ar.isTranslating || ar.isTwoHandInteraction) { endWalk(); return; }
     var off = 0;
@@ -775,10 +755,18 @@
       while (W8.n <= k && W8.n < 4) { thud((W8.n + 1) / 4); W8.n++; }
       pv.visible = W8.t > 3.1;
     }
-    var x = W8.end[0] + W8.dir[0] * off, z = W8.end[1] + W8.dir[1] * off;
-    ar.goalPosition.set(x, W8.fy, z); pv.position.set(x, W8.fy, z);
+    // 나를 보고 똑바로 오다가, 마지막 몇 걸음에서 몸을 비스듬히 틀어요 (머리가 내 머리 위로 넘어가지 않게)
+    var A = cur.turn * Math.PI / 180, bend = Math.min(7, cur.walk ? cur.walk.far * .6 : 1);
+    var head = function(u){ return W8.base + A * (1 - ease(u / bend)); };
+    var fx = W8.foot[0], fz = W8.foot[1], st = off / 24;
+    for (var q = 0; q < 24; q++) { var h0 = head((q + .5) * st); fx -= Math.sin(h0) * st; fz -= Math.cos(h0) * st; }
+    var psi = head(off) - (cur.face || 0) * Math.PI / 180, t = sc.getTarget(), c = Math.cos(psi), s = Math.sin(psi);
+    var lx = cur.stand[0] - t.x, lz = cur.stand[1] - t.z;
+    var x = fx - (lx * c + lz * s), z = fz - (-lx * s + lz * c), y = W8.fy - (W8.st === 'walk' && off > 0 && cur.walk.drop || 0);
+    ar.goalYaw = psi; pv.quaternion.set(0, Math.sin(psi / 2), 0, Math.cos(psi / 2));
+    ar.goalPosition.set(x, y, z); pv.position.set(x, y, z);
     if (W8.st === 'walk' ? off <= 0 : W8.t > 3.2) {
-      sc.setShadowIntensity(.8); mv.__shadowRefresh = 6;
+      sc.setShadowIntensity(1); mv.__shadowRefresh = 6;
       endWalk();
       setTimeout(function(){ if (isAR() && !W8) doRoar(); }, 500);
     }
@@ -836,7 +824,8 @@
   var POSES = [
     { name:'얼굴', at:'head', x:.68, y:.27, th:40, ph:98, fov:50, h:function(){ return Math.max(.6, cur.hl * 1.05); } },
     { name:'다리', at:'foot', x:.70, y:.90, th:48, ph:93, fov:55, h:function(){ return Math.min(3.6, cur.tall * 1.05); } },
-    { name:'온몸', at:'foot', x:.50, y:.58, th:58, ph:86, fov:40, h:function(){ return Math.max(cur.tall * 2, cur.real * 1.02 * Math.max(.8, innerHeight / innerWidth)); } }
+    // 온몸: 카메라를 약 1.1m 높이에서 들었을 때 바닥이 보이는 자리에 발이 오게 해요 (안 그러면 떠 보여요)
+    { name:'온몸', at:'foot', x:.50, y:0, th:62, ph:89, fov:55, h:function(){ return Math.max(2.4, cur.tall * 1.6); } }
   ];
   var poseI = 0, aimAt = null, touched = false;
   // 고개를 크게 움직이는 티라노·브라키오는 머리뼈를 따라가며 비춰요
@@ -876,7 +865,7 @@
     who24 = top < 0 ? null : { top: top / 24, l: L / 24, r: R / 24 };
   }
   function spot(P){
-    var o = { x:P.x, y:P.y, side:1 };
+    var o = { x:P.x, y:P.y || Math.min(.92, .5 + 1.1 / P.h()), side:1 };
     if (!who24) return o;
     var fl = who24.l, fr = 1 - who24.r;
     o.side = fr >= fl ? 1 : -1;
@@ -977,7 +966,6 @@
       mv.setAttribute('max-camera-orbit', 'auto 115deg auto'); mv.setAttribute('min-camera-orbit', 'auto 20deg 0.005m');
       mv.setAttribute('max-field-of-view', '60deg');
       poseI = facing === 'user' ? 0 : 2;
-      placeKid();
       mv.updateComplete.then(pose);
       toast('누른 곳으로 공룡이 옮겨 가요<br>두 손가락으로 크기를 바꿔요');
       slowSeg = false; touched = false; who24 = null; live();
@@ -992,7 +980,7 @@
     mv.setAttribute('max-camera-orbit', 'auto 92deg auto'); mv.setAttribute('min-camera-orbit', 'auto 20deg auto');
     mv.removeAttribute('max-field-of-view'); mv.fieldOfView = 'auto'; mv.shadowIntensity = 1;
     mv.cameraOrbit = '-35deg 76deg auto';
-    showDino(true); placeKid();
+    showDino(true);
     mv.updateComplete.then(frame);
   }
   document.getElementById('photoClose').onclick = closePhoto;
@@ -1041,6 +1029,19 @@
   }
   document.addEventListener('pointerdown', function(){ Roar.unlock(); loadShutter(); }, {once:true});
   var shotURL = null, shotBlob = null;
+  // 공룡 그림 담기: 화면이 막 다시 그려지는 순간이면 빈 그림이 나올 수 있어서, 비었으면 잠깐 뒤에 다시 담아요
+  function dinoShot(left){
+    return mv.toBlob({ mimeType:'image/png', idealAspect:false }).then(function(b){ return createImageBitmap(b); }).then(function(img){
+      var c = document.createElement('canvas'); c.width = c.height = 48;
+      var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 48, 48);
+      var d = g.getImageData(0, 0, 48, 48).data, n = 0;
+      for (var i = 3; i < d.length; i += 4) if (d[i] > 100) n++;
+      if (n > 12 || left <= 0) return img;
+      window.__retry = (window.__retry || 0) + 1;
+      if (getScene() && scene.queueRender) scene.queueRender();
+      return new Promise(function(ok){ setTimeout(ok, 180); }).then(function(){ return dinoShot(left - 1); });
+    });
+  }
   document.getElementById('shutter').onclick = function(){
     if (!cam.videoWidth) return;
     Roar.unlock(); shutterSound();
@@ -1050,7 +1051,7 @@
     var W = innerWidth, H = innerHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
     var shot = camShot(Math.round(W * dpr), Math.round(H * dpr)), slow = setTimeout(function(){ toast('사진을 만드는 중이에요…'); }, 900);
     var who = Seg.load().then(function(){ return Seg.cut(shot); }).catch(function(){ return null; });
-    var dino = mv.toBlob({ mimeType:'image/png', idealAspect:false }).then(function(b){ return createImageBitmap(b); });
+    var dino = dinoShot(10);
     Promise.all([dino, Promise.race([who, new Promise(function(ok){ setTimeout(ok, 8000, null); })])]).then(function(r){
       // 카메라 화면 → 공룡 → 오려 낸 사람 차례로 겹쳐요
       var g = shot.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0);

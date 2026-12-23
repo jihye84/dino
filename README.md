@@ -9,8 +9,7 @@
 - **울음소리**: 공룡마다 다른 소리, 울 때 입을 벌리는 동작이 함께 나옴. 3D 화면에서 공룡을 톡 눌러도 울어요.
 - **돌리기**: 버튼으로 45°씩 돌리기 (AR에서는 손가락 두 개로 비틀어 돌려도 됨)
 - **AR 배치**: 바닥이나 책상을 비추면 그 높이에 공룡이 서고, 그 자리에 고정돼요(휴대폰을 들고 돌아다녀도 그대로). 세우고 싶은 바닥·책상을 톡 누르면 그리로 옮겨 가고, 공룡을 한 손가락으로 끌어 옮길 수도 있어요. 책상 크기에서 '다시 놓기'를 누르면 휴대폰 앞에 다시 서요.
-- **진짜 크기로 걸어오기**: AR을 켜면 공룡이 진짜 크기로 저 멀리서 쿵, 쿵 걸어와 앞에서 울어요(걷는 동작이 없는 트리케라톱스·브라키오사우루스는 발소리가 다가온 뒤 나타나요). 올려다보면 얼굴이 보이는 거리에서 멈춰요. '부르기'를 누르면 다시 걸어와요. '책상 크기'로도 바꿀 수 있어요.
-- **키 비교**: 앞발 옆에 1학년 아이 키(120cm) 그림자가 서요. 버튼으로 켜고 꺼요.
+- **진짜 크기로 걸어오기**: AR을 켜면 공룡이 진짜 크기로 저 멀리서 쿵, 쿵 걸어와 앞에서 울어요(걷는 동작이 없는 트리케라톱스·브라키오사우루스는 발소리가 다가온 뒤 나타나요). 발은 방 안에 디디고 몸을 비스듬히 틀어 멈춰요. 바닥 높이는 AR 내내 다시 재서, 더 정확한 바닥이 보이면 살며시 맞춰요. '부르기'를 누르면 다시 걸어와요. '책상 크기'로도 바꿀 수 있어요.
 - **묵직한 움직임**: 큰 공룡일수록 천천히 움직여요.
 - **AR 사진**: AR 화면 오른쪽의 동그란 셔터를 누르면 카메라 화면과 공룡이 함께 사진으로 찍혀요(안드로이드 크롬). 처음 한 번은 카메라 사용을 허용해야 해요.
 - **셀카**: 앞 카메라로 찍으면 사람을 오려 내서 공룡이 **내 뒤에** 서요. 가운데 버튼으로 얼굴(어깨 너머로) → 다리(올려다보기) → 온몸을 바꿔요. 화면을 누르면 그 자리로 옮겨 가고, 두 손가락으로 크기를 바꿔요. 느린 기기에서는 찍은 사진에서만 사람을 오려 내요. 오려 내기는 기기 안에서만 하고, 사진을 다른 곳으로 보내지 않아요.
@@ -31,7 +30,7 @@
 - `index.html` — 앱 전체
 - `models/*.glb` — 공룡 모델 (실제 몸길이(m)에 맞춰 크기 조정, 질감 압축, 필요한 동작만 남기고 일부는 잘라 냄)
 - `vendor/seg/` — MediaPipe Selfie Segmentation 0.1.1675465747 (사람 오려 내기, 셀카를 켤 때만 받아요)
-- `vendor/model-viewer.min.js` — Google model-viewer 4.4.0 (AR 화면마다 부르는 고리 `__tick`과 3D 재료 `__T3`를 더함, AR 밖에서 방향·크기를 바꿀 때 나던 오류를 막는 1줄 수정)
+- `vendor/model-viewer.min.js` — Google model-viewer 4.4.0 (AR 화면마다 부르는 고리 `__tick`을 더함, AR 밖에서 방향·크기를 바꿀 때 나던 오류를 막는 1줄 수정)
 - `vendor/qrcode.js` — QR 코드 만들기
 
 ## 출처와 라이선스
@@ -42,7 +41,7 @@
   - 벨로키랍토르: "PBR Velociraptor (Animated)" by Ferocious Industries — https://sketchfab.com/models/8f1744af7b0847a2aabe3df90be802f0
   - 파키케팔로사우루스: "PBR Pachycephalasaurus (Animated)" by Ferocious Industries — https://sketchfab.com/models/6eea5cee4afa4730bf75c6329a43e56d
   - 트리케라톱스: "triceratops" by Paleo Modelist — https://sketchfab.com/models/5e2fa21610ab4cd59abcbcb15007ffd5 (화면이 깨지는 부품 3개를 뺐습니다)
-  - 브라키오사우루스: "Brachiosaurus_AR card" by Zinaida.Kovrova — https://sketchfab.com/models/751b32784e1a4ddd9c95aa88d7640ab7
+  - 브라키오사우루스: "Brachiosaurus_AR card" by Zinaida.Kovrova — https://sketchfab.com/models/751b32784e1a4ddd9c95aa88d7640ab7 (13도 기울어 뒷발이 떠 있던 것을 바로 세웠습니다)
 - @google/model-viewer 4.4.0 — Apache License 2.0
 - @mediapipe/selfie_segmentation — Apache License 2.0
 - qrcode-generator 2.0.4 (Kazuhiko Arase) — MIT License
