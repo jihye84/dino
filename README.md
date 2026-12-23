@@ -40,7 +40,7 @@
   - 티라노사우루스: "Animated Tyrannosaurus Rex Dinosaur Running Loop" by LasquetiSpice — https://sketchfab.com/3d-models/animated-tyrannosaurus-rex-dinosaur-running-loop-38007d947ae74dea83988cb0b08ee053
   - 스테고사우루스: "PBR Stegasaurus (Animated)" by Ferocious Industries — https://sketchfab.com/models/ec254ea1554941fe8a131f62db0faf3d
   - 벨로키랍토르: "PBR Velociraptor (Animated)" by Ferocious Industries — https://sketchfab.com/models/8f1744af7b0847a2aabe3df90be802f0
-  - 파키케팔로사우루스: "PBR Pachycephalasaurus (Animated)" by Ferocious Industries — https://sketchfab.com/models/6eea5cee4afa4730bf75c6329a43e56d
+  - 파키케팔로사우루스: "PBR Pachycephalasaurus (Animated)" by Ferocious Industries — https://sketchfab.com/models/6eea5cee4afa4730bf75c6329a43e56d (박치기가 잘 보이도록 물러섰다 돌진해 부딪히는 동작으로 고쳤습니다)
   - 트리케라톱스: "triceratops" by Paleo Modelist — https://sketchfab.com/models/5e2fa21610ab4cd59abcbcb15007ffd5 (화면이 깨지는 부품 3개를 뺐습니다)
   - 브라키오사우루스: "Brachiosaurus_AR card" by Zinaida.Kovrova — https://sketchfab.com/models/751b32784e1a4ddd9c95aa88d7640ab7 (13도 기울어 뒷발이 떠 있던 것을 바로 세웠습니다)
 - @google/model-viewer 4.4.0 — Apache License 2.0

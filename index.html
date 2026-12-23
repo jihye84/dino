@@ -94,6 +94,7 @@
   .b svg{width:calc(var(--btn)*.36);height:calc(var(--btn)*.36);flex:none}
   .b.on{background:var(--accent);color:var(--accent-ink);box-shadow:none}
   .b.roar{background:var(--roar);color:#fff;box-shadow:none;flex-grow:1.3}
+  .b.roar.now{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--roar)}
   .b.ar{background:#1f2a24;color:#fff;box-shadow:none;flex-grow:1.6;flex-direction:row;gap:8px;font-size:var(--fs)}
   .b.ar svg{width:calc(var(--btn)*.42);height:calc(var(--btn)*.42)}
   .pair{display:contents}
@@ -395,9 +396,9 @@
       stand:[1.8,0], at:6, turn:70, heavy:.6, face:-90, head:[-9.3,6.5,-1.7], hl:4.2, bone:'Bip001_Head_7_8', foot:[.1,0,.95], box:[-9.91,13.55,5.12,-4.15,1.56], tall:5.1,
       moves:[{k:'idle',label:'가만히',clip:'idle',pingpong:true}],
       roar:null},
-    {id:'Pachycephalosaurus', name:'파키케팔로사우루스', short:'파키', fact:'박치기를 잘해요 · 몸길이 약 4.5m', real:4.5, desk:0.30, voice:'pachy',
+    {id:'Pachycephalosaurus', name:'파키케팔로사우루스', short:'파키', ver:'?v=2', fact:'박치기를 잘해요 · 몸길이 약 4.5m', real:4.5, desk:0.30, voice:'pachy',
       stand:[0,-.2], at:2.6, turn:35, heavy:.85, head:[0,2.15,1.3], hl:.8, foot:[.3,0,-.25], box:[-1.31,.62,2.52,-2.48,1.7], tall:2.5, walk:{clip:'Walk', ts:.85, v:1.05, far:5},
-      beats:{'Walk':{per:1.62, step:[.79,1.54]}, 'Run':{per:1.21, step:[.4,1.0]}, 'Headbutt':{butt:[1.6]}},
+      beats:{'Walk':{per:1.62, step:[.79,1.54]}, 'Run':{per:1.21, step:[.4,1.0]}, 'Headbutt':{step:[.6], butt:[1.25]}},
       moves:[{k:'idle',label:'가만히',clip:'IdleA'},{k:'walk',label:'걷기',clip:'Walk'},{k:'run',label:'달리기',clip:'Run'},{k:'head',label:'박치기',clip:'Headbutt',once:true}],
       roar:{clip:'Roar', once:true, delay:0.3}}
   ];
@@ -480,26 +481,29 @@
     var m = cur.moves.filter(function(x){ return x.k === moveKey && !x.once; })[0];
     return m || cur.moves[0];
   }
+  var nowMove = null;   // 지금 하는 한 번짜리 동작(꼬리 치기·울음 등). 없으면 되풀이 동작에 불이 들어와요
+  function lightMove(m){ nowMove = m; renderMoves(); }
   function renderMoves(){
-    var lm = loopMove();
+    var lm = nowMove || loopMove();
     document.querySelectorAll('.mvb').forEach(function(b){
       var m = cur.moves[+b.dataset.i];
       b.hidden = !m; if (!m) return;
       b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICON[m.k] + '</svg>' + m.label;
       b.classList.toggle('on', m === lm);
     });
+    document.getElementById('roarBtn').classList.toggle('now', !!cur.roar && lm === cur.roar);
   }
   renderMoves();
   function choose(d){
     if (d === cur) { closePicker(); return; }
-    cur = d; bone = null; shotId++; clearTimeout(segT); oneShot = false;
+    cur = d; nowMove = null; bone = null; shotId++; clearTimeout(segT); oneShot = false;
     document.querySelectorAll('.dino').forEach(function(b){ b.classList.toggle('on', b.dataset.id === d.id); });
     document.getElementById('dName').textContent = d.name;
     document.getElementById('dFact').textContent = d.fact;
     document.getElementById('curThumb').src = 'thumbs/' + d.id + '.webp';
     renderMoves();
     mv.animationName = loopMove().clip;
-    mv.src = 'models/' + d.file + '.glb';
+    mv.src = 'models/' + d.file + '.glb' + (d.ver || '');
     applyScale();
     closePicker();
   }
@@ -516,13 +520,14 @@
   var segT = null, shotId = 0;
   function playLoop(m){ if (m.pingpong) mv.play({repetitions:Infinity, pingpong:true}); else mv.play(); }
   function backToLoop(){
-    clearTimeout(segT); oneShot = false;
+    clearTimeout(segT); oneShot = false; lightMove(null);
     var lm = loopMove(); mv.animationName = lm.clip; playLoop(lm);
   }
   function playMove(m){
     clearTimeout(segT);
-    if (!m.once) { shotId++; moveKey = m.k; renderMoves(); oneShot = false; mv.animationName = m.clip; playLoop(m); return; }
+    if (!m.once) { shotId++; moveKey = m.k; lightMove(null); oneShot = false; mv.animationName = m.clip; playLoop(m); return; }
     var my = ++shotId;
+    lightMove(m);
     if (oneShot && mv.animationName === m.clip) {   // 같은 동작을 또 누르면 처음부터 다시
       mv.currentTime = 0;
       mv.play({repetitions:1, pingpong:false});
@@ -666,7 +671,10 @@
     var v = force(near);
     Roar.thud(v, bigness());
     buzz(Math.round(15 + 105 * v));
-    if (reduceMotion || !(isAR() && sizeMode === 'real')) return;
+    if (isAR() && sizeMode === 'real') jolt(v);
+  }
+  function jolt(v){      // 화면 아래 단추판이 덜컹
+    if (reduceMotion) return;
     var d = document.getElementById('dock'); d.style.setProperty('--q', (2 + 9 * v).toFixed(1) + 'px');
     d.classList.remove('quake'); void d.offsetWidth; d.classList.add('quake');
   }
@@ -676,7 +684,7 @@
     if (kind === 'step') thud(near);
     else if (kind === 'tail') { Roar.whoosh(v, b); buzz([12, 90, Math.round(40 + 90 * v), 30, 25]); }          // 스윽… 휙!
     else if (kind === 'snap') { Roar.snap(v, b); buzz(Math.round(20 + 50 * v)); }                             // 딱!
-    else if (kind === 'butt') { Roar.butt(v, b); buzz([Math.round(60 + 60 * v), 40, 30]); }                   // 쾅!
+    else if (kind === 'butt') { Roar.butt(v, b); buzz([Math.round(60 + 60 * v), 40, 30]); jolt(v); }                   // 쾅!
     else if (kind === 'chew') { Roar.chew(v); buzz([12, 45, 12, 45, 12]); }                                   // 우걱우걱
   }
   var bt = { name:null, t:0, skip:0 };
@@ -791,7 +799,7 @@
       ar.initialHitSource && ar.initialHitSource.cancel && ar.initialHitSource.cancel(); ar.initialHitSource = null;
       ar.placementBox && (ar.placementBox.show = false);
       W8.st = cur.walk ? 'walk' : 'boom';
-      if (cur.walk) { mv.animationName = cur.walk.clip; mv.timeScale = cur.walk.ts; mv.play(); }
+      if (cur.walk) { lightMove(cur.moves.filter(function(x){ return x.clip === cur.walk.clip; })[0] || null); mv.animationName = cur.walk.clip; mv.timeScale = cur.walk.ts; mv.play(); }
       mv.classList.add('hint-done');
     }
     if (floor !== null) W8.fy += (floor - W8.fy) * .12;
@@ -841,7 +849,7 @@
       sizeMode = 'desk'; document.querySelectorAll('[data-size]').forEach(function(x){ x.classList.toggle('on', x.dataset.size === 'desk'); }); applyScale();
     }
     // AR을 끝내면 공룡을 새로 불러와요: 그대로 쓰면 크기 계산이 어긋나 공룡이 작아지거나 안 보여요 (한 번 받은 것이라 금방이에요)
-    if (e.detail.status === 'not-presenting') setTimeout(function(){ if (!isAR()) mv.src = 'models/' + cur.file + '.glb#' + (++reloads); }, 80);
+    if (e.detail.status === 'not-presenting') setTimeout(function(){ if (!isAR()) mv.src = 'models/' + cur.file + '.glb' + (cur.ver || '') + '#' + (++reloads); }, 80);
     if (e.detail.status === 'failed') toast('AR을 시작하지 못했어요.<br>밝은 곳에서 다시 해 보세요.');
   });
 
