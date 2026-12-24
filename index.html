@@ -375,7 +375,7 @@
   var DINOS = [
     {id:'TRex', name:'티라노사우루스', short:'티라노', fact:'고기를 먹어요 · 몸길이 약 12m', real:12, desk:0.40, voice:'trex',
       stand:[0,.25], edge:5.2, room:{turn:70, side:-.85, back:1.37}, at:4, turn:50, heavy:.75, head:[0,4.0,4.6], hl:2.2, bone:'bn_Head10_10', off:[18.28,94.25,0], foot:[.9,0,.25], box:[-1.56,1.55,4.71,-6.34,5.66], tall:4.7, walk:{clip:'run', ts:.5, v:10, far:16, drop:.12},
-      beats:{'run':{per:1.333, step:[.12,.81]}, 'attack_tail':{tail:[1.2,2.4]}, 'bite_short':{snap:[.94,1.53]}},
+      beats:{'run':{per:1.333, step:[.12,.81]}, 'attack_tail':{tail:[1.2,2.4]}, 'bite_short':{growl:[.08,1.58], glen:[.95,.6], snap:[.94,1.53]}},
       moves:[{k:'idle',label:'가만히',clip:'idle'},{k:'run',label:'달리기',clip:'run'},{k:'bite',label:'물기',clip:'bite_short',once:true},{k:'tail',label:'꼬리 치기',clip:'attack_tail',once:true}],
       roar:{clip:'roar_short', once:true, delay:0.45}},
     {id:'Triceratops', name:'트리케라톱스', short:'트리케라', fact:'풀을 먹어요 · 몸길이 약 9m', real:9, desk:0.34, voice:'trice',
@@ -390,7 +390,7 @@
       roar:{clip:'Roar', once:true, delay:0.3}},
     {id:'Velociraptor', name:'벨로키랍토르', short:'랍토르', fact:'고기를 먹어요 · 몸길이 약 2m', real:2, desk:0.24, voice:'raptor',
       stand:[0,0], edge:2.2, room:{turn:35, side:0, back:.3}, at:1.9, turn:35, heavy:1, head:[0,.88,.62], hl:.34, foot:[.2,0,-.07], box:[-.27,.31,.96,-1.06,.8], tall:.96, walk:{clip:'Walk', ts:1, v:1.25, far:6},
-      beats:{'Walk':{per:1.29, step:[.48,1.15]}, 'Sprint':{per:1, step:[.38,.88]}, 'Bite_01':{snap:[1.08]}},
+      beats:{'Walk':{per:1.29, step:[.48,1.15]}, 'Sprint':{per:1, step:[.38,.88]}, 'Bite_01':{growl:[.12,1.14], glen:[1,.75], snap:[1.08]}},
       moves:[{k:'idle',label:'가만히',clip:'Idle_02'},{k:'walk',label:'걷기',clip:'Walk'},{k:'run',label:'달리기',clip:'Sprint'},{k:'bite',label:'물기',clip:'Bite_01',once:true}],
       roar:{clip:'Roar_01', once:true, delay:0.25}},
     {id:'Brachiosaurus', name:'브라키오사우루스', short:'브라키오', fact:'풀을 먹어요 · 몸길이 약 22m', real:22, desk:0.50, voice:'apato',
@@ -710,10 +710,11 @@
     d.classList.remove('quake'); void d.offsetWidth; d.classList.add('quake');
   }
   var LEAD = { tail:.16 };   // 휙 소리는 점점 커지니까 그만큼 먼저 시작해요(초)
-  function hit(kind, near){
+  function hit(kind, near, len){
     var v = force(near), b = bigness();
     if (kind === 'step') thud(near);
     else if (kind === 'tail') { Roar.whoosh(v, b); buzz([12, 90, Math.round(40 + 90 * v), 30, 25]); }          // 스윽… 휙!
+    else if (kind === 'growl') { Roar.growl(v, b, len); var p = []; for (var k = 0; k < len * 1000 - 120; k += 46) p.push(Math.round(10 + 12 * v), Math.round(36 - 12 * v)); buzz(p); }   // 그르르르…
     else if (kind === 'snap') { Roar.snap(v, b); buzz(Math.round(20 + 50 * v)); }                             // 딱!
     else if (kind === 'butt') { Roar.butt(v, b); buzz([Math.round(60 + 60 * v), 40, 30]); jolt(v); }                   // 쾅!
     else if (kind === 'chew') { Roar.chew(v); buzz([12, 45, 12, 45, 12]); }                                   // 우걱우걱
@@ -730,12 +731,12 @@
     var ts = mv.timeScale || 1, near = W8 ? (W8.near || 0) : isAR() ? (sizeMode === 'real' ? 1 : .35) : .7;
     if (t < a && !list.per) a = 0;                                      // 같은 동작을 처음부터 다시
     if (Math.abs(t - a) > .6 && !(list.per && t < a)) return;          // 멈췄다 돌아온 경우
-    ['step', 'tail', 'snap', 'butt', 'chew'].forEach(function(kind){
-      (list[kind] || []).forEach(function(h){
+    ['step', 'growl', 'tail', 'snap', 'butt', 'chew'].forEach(function(kind){
+      (list[kind] || []).forEach(function(h, i){
         h = Math.max(.01, h - (LEAD[kind] || 0) * ts);
         var x = a, y = t;
         if (list.per) { x = a % list.per; y = t % list.per; }
-        if (x <= y ? (x < h && h <= y) : (h > x || h <= y)) hit(kind, near);
+        if (x <= y ? (x < h && h <= y) : (h > x || h <= y)) hit(kind, near, kind === 'growl' ? list.glen[i] / ts : 0);
       });
     });
   }
@@ -1491,12 +1492,34 @@
       f.exponentialRampToValueAtTime(hi, t + .16); f.exponentialRampToValueAtTime(hi * .25, t + len);
       var f2 = grain(t, len, 'lowpass', 200, .7, out); f2.linearRampToValueAtTime(420, t + .16); f2.linearRampToValueAtTime(120, t + len);
     }
+    // 그르르르… 목구멍을 긁는 소리 — 물기 직전까지 차오르고, 문 뒤에 잦아들어요. 클수록 낮고 느리게 긁혀요
+    function growl(vol, big, len){
+      unlock(); if (!ctx) return;
+      var t = ctx.currentTime + .005, e = ctx.createGain(), g = e.gain, pk = vol * .8;
+      g.setValueAtTime(.0001, t); g.exponentialRampToValueAtTime(pk * .45, t + len * .2); g.exponentialRampToValueAtTime(pk, t + len * .7); g.exponentialRampToValueAtTime(.0008, t + len);
+      e.connect(voice);
+      // 성대가 고르지 않게 끊기며 떠는 모양: 한 번 떨 때마다 간격과 세기가 달라요
+      var rat = ctx.createGain(); rat.gain.setValueAtTime(.08, t); rat.connect(e);
+      for (var x = 0, per = 1 / (40 - 17 * big); x < len; ) {
+        var d = per * (.8 + .4 * Math.random());
+        rat.gain.linearRampToValueAtTime(.65 + .35 * Math.random(), t + x + d * .2); rat.gain.linearRampToValueAtTime(.08, t + x + d * .92); x += d;
+      }
+      var sh = ctx.createWaveShaper(); sh.curve = curve(4);
+      [[300, 3, 1.5], [640, 4, 1.1], [1300, 5, .5]].forEach(function(q){
+        var b = ctx.createBiquadFilter(), a = ctx.createGain(); b.type = 'bandpass'; b.frequency.value = q[0] * (1.7 - .75 * big); b.Q.value = q[1]; a.gain.value = q[2];
+        sh.connect(b); b.connect(a); a.connect(rat);
+      });
+      var o = ctx.createOscillator(), og = ctx.createGain(), f = 125 - 68 * big; o.type = 'sawtooth'; og.gain.value = .5;
+      o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.25, t + len * .7); o.frequency.linearRampToValueAtTime(f * .85, t + len);
+      o.connect(og); og.connect(sh); o.start(t); o.stop(t + len);
+      var ng = ctx.createGain(); ng.gain.value = .55; ng.connect(sh); grain(t, len, 'bandpass', 700, .6, ng);
+    }
     // 딱! 이빨이 맞부딪히는 소리
     function snap(vol, big){
       unlock(); if (!ctx) return;
       var t = ctx.currentTime + .005;
-      grain(t, .07, 'bandpass', 2600 - 1100 * big, 2.5, env(vol * 3, t, .003, .06));
-      grain(t + .018, .07, 'bandpass', 1700 - 700 * big, 3, env(vol * 2, t + .018, .003, .06));
+      grain(t, .07, 'bandpass', 2600 - 1100 * big, 2.5, env(vol * 4.2, t, .003, .06));
+      grain(t + .018, .07, 'bandpass', 1700 - 700 * big, 3, env(vol * 2.8, t + .018, .003, .06));
       var o = ctx.createOscillator(); o.frequency.setValueAtTime(330 - 130 * big, t); o.frequency.exponentialRampToValueAtTime(110, t + .1); o.connect(env(vol * .9, t, .004, .13)); o.start(t); o.stop(t + .15);
     }
     // 쾅! 단단한 머리뼈
@@ -1513,7 +1536,7 @@
       var t = ctx.currentTime + .005;
       [0, .07, .13, .2].forEach(function(d, i){ grain(t + d, .07, 'bandpass', 1100 + 500 * Math.random(), 1.6, env(vol * (i % 2 ? 4 : 6.5), t + d, .008, .065)); });
     }
-    return {play:play, hush:hush, unlock:unlock, thud:thud, whoosh:whoosh, snap:snap, butt:butt, chew:chew, voices:V, ctx:function(){ return ctx; }};
+    return {play:play, hush:hush, unlock:unlock, thud:thud, whoosh:whoosh, snap:snap, growl:growl, butt:butt, chew:chew, voices:V, ctx:function(){ return ctx; }};
   })();
   window.Roar = Roar; // 확인용
 })();
