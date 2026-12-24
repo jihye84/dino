@@ -41,7 +41,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script type="module" src="vendor/model-viewer.min.js?v=6"></script>
+<script type="module" src="vendor/model-viewer.min.js?v=8"></script>
 <script src="vendor/qrcode.js"></script>
 <style>
   :root{
@@ -749,10 +749,42 @@
     late = false; if (lastAr.placementBox) lastAr.placementBox.offsetHeight = 0; scene.setShadowOffset(0);
     if (W8) { if (W8.foot) W8.foot = [lastAr.goalPosition.x, lastAr.goalPosition.z]; return; }   // 걸어오는 중에 누르면 그리로 걸어와요
     if (sizeMode !== 'real') return;      // 진짜 크기에서는 몸 한가운데가 아니라 발이 누른 곳에 오게
+    if (Floor.y() !== null && Math.abs(lastAr.goalPosition.y - Floor.y()) > .3) { if (spotNow) lastAr.goalPosition.copy(spotNow); doRoar(); return; }   // 가구 위나 벽이면 옮기지 않아요
     var g = lastAr.goalPosition, a = lastAr.goalYaw + yaw * Math.PI / 180, t = scene.getTarget(), x = cur.stand[0] - t.x, z = cur.stand[1] - t.z;
     g.x -= x * Math.cos(a) + z * Math.sin(a); g.z -= -x * Math.sin(a) + z * Math.cos(a);
   });
+  // 진짜 크기에서 바닥이 아닌 곳(공룡 얼굴·몸통 쪽)을 톡 누르면 울어요
+  mv.addEventListener('ar-tap-none', function(){ if (isAR() && sizeMode === 'real' && !W8) doRoar(); });
+
+  /* ── 폰이 자기 위치를 잃었을 때 ─────────────────
+     천장이나 하얀 벽처럼 무늬가 없는 곳을 비추면 폰이 어디 있는지 잠깐 놓쳐요. 예전에는 그동안 공룡이 사라졌어요.
+     이제는 마지막에 있던 자리에 폰이 있다고 치고, 기울기 센서로 돌아본 만큼만 돌려서 계속 보여 줘요. */
+  var gyro = null, gyro0 = null, camQ0 = null, lostT = 0, lostSaid = false, spotNow = null;
+  function onGyro(e){
+    if (e.alpha == null || e.beta == null || e.gamma == null) return;
+    var r = Math.PI / 360, a = e.alpha * r, b = e.beta * r, c = e.gamma * r, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cc = Math.cos(c), sc = Math.sin(c);
+    gyro = [ca * sb * cc - sa * cb * sc, ca * cb * sc + sa * sb * cc, ca * sb * sc + sa * cb * cc, ca * cb * cc - sa * sb * sc];   // Z → X → Y 차례로 돌린 값
+  }
+  function qmul(a, b){ return [a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1], a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0], a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3], a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]]; }
+  function qinv(q){ return [-q[0], -q[1], -q[2], q[3]]; }
+  function turnS(){ var a = -((screen.orientation && screen.orientation.angle) || 0) * Math.PI / 360; return [0, 0, Math.sin(a), Math.cos(a)]; }   // 폰을 눕혀 들었을 때
+  mv.__lost = function(ar, sc){
+    if (!arReady || !camQ0 || shown !== cur) return false;
+    var now = now0(); if (!lostT) { lostT = now; lostSaid = false; }
+    if (!lostSaid && now - lostT > 1500) { lostSaid = true; toast('여기는 폰이 위치를 찾기 어려워요.<br>바닥이나 물건을 잠깐 비춰 주세요.'); }
+    letGo(ar); beat();
+    if (gyro && gyro0) {
+      // 지금 카메라 방향 = (마지막 방향)·S⁻¹·(그때 센서)⁻¹·(지금 센서)·S → 카메라 대신 세상을 거꾸로 돌려요
+      var S = turnS(), q = qmul(qmul(qmul(qmul(camQ0.q, qinv(S)), qinv(gyro0)), gyro), S), R = qmul(camQ0.q, qinv(q)), p = camQ0.p, v = sc.position.clone().set(p[0], p[1], p[2]);
+      sc.quaternion.set(R[0], R[1], R[2], R[3]); v.applyQuaternion(sc.quaternion);
+      sc.position.set(p[0] - v.x, p[1] - v.y, p[2] - v.z); sc.updateMatrixWorld(true);
+    }
+    return true;
+  };
+  mv.__lostEnd = function(sc){ sc.quaternion.set(0, 0, 0, 1); sc.position.set(0, 0, 0); sc.updateMatrixWorld(true); };
   mv.addEventListener('ar-status', function(e){
+    if (e.detail.status === 'session-started') { gyro = gyro0 = camQ0 = null; lostT = 0; window.addEventListener('deviceorientation', onGyro); }
+    if (e.detail.status === 'not-presenting') { window.removeEventListener('deviceorientation', onGyro); if (scene) mv.__lostEnd(scene); }
     if (e.detail.status === 'session-started') { arReady = false; arN = 0; arT0 = 0; seen = {}; Floor.reset(); place(false); }
     if (e.detail.status === 'not-presenting') { arReady = false; gen++; late = false; lastAr = null; Roar.hush(); settled(); applyScale(); }
   });
@@ -840,7 +872,10 @@
     var pv = sc.scenePivot, now = now0(), real = sizeMode === 'real';
     if (!arReady && ar.initialized && ++arN > 12) { arReady = true; arT0 = now; applyScale(); }
     var cam = sc.getCamera(), m = cam.matrixWorld.elements, cx = m[12], cy = m[13], cz = m[14];
+    if (lostT) { lostT = 0; if (lostSaid) document.getElementById('toast').style.display = 'none'; }
+    var cq = pv.quaternion.clone().setFromRotationMatrix(cam.matrixWorld); camQ0 = { q: [cq.x, cq.y, cq.z, cq.w], p: [cx, cy, cz] }; gyro0 = gyro;
     beat();
+    if (real) letGo(ar);                 // 진짜 크기에서는 손가락이 닿아도 거대한 몸이 끌리거나 돌아가지 않게 (돌리기는 단추로)
     ar.__tapAny = real;                  // 진짜 크기에서는 공룡 발치를 눌러도 그 자리로 옮겨요
     if (!arReady || !mv.loaded || shown !== cur) {      // 준비가 덜 됐거나 공룡을 바꾸는 중: 엉뚱한 크기로 비치지 않게 숨겨요
       if (W8 || shown !== cur) pv.visible = false;
@@ -848,6 +883,7 @@
     }
     if (++arN % 6 === 0 && fixBox() && ar.placementBox) ar.placementBox.updateFromModelChanges();
     var k1 = real ? 1 : deskK(cur);
+    if (!W8) spotNow = pv.position.clone();
     if (real) { ar.goalScale = 1; if (Math.abs(pv.scale.x - 1) > 1e-6) pv.scale.set(1, 1, 1); }
     else ar.goalScale = Math.max(k1 * .4, Math.min(k1 * 4, ar.goalScale));   // 두 손가락으로 키우고 줄이는 한계
     if (W8 || real || late || arN % 5 === 0) Floor.look(ar, cx, cy, cz);
@@ -1248,6 +1284,7 @@
 
   /* ── AR 화면 그대로 사진 찍기 (카메라 화면 + 공룡) ── */
   document.getElementById('arShutter').onclick = function(){
+    if (lostT) { lostSaid = true; toast('지금은 폰이 위치를 찾는 중이라 찍을 수 없어요.<br>바닥이나 물건을 잠깐 비춘 뒤 눌러 주세요.'); return; }
     Roar.unlock(); shutterSound();
     var fl = document.getElementById('flash'); fl.classList.add('on'); setTimeout(function(){ fl.classList.remove('on'); }, 60);
     mv.__captureSize = [Math.round(innerWidth * Math.min(3, devicePixelRatio || 1)), Math.round(innerHeight * Math.min(3, devicePixelRatio || 1))];
