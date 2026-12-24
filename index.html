@@ -534,14 +534,14 @@
   var segT = null, shotId = 0;
   function playLoop(m){ if (m.pingpong) mv.play({repetitions:Infinity, pingpong:true}); else mv.play(); }
   function backToLoop(){
-    clearTimeout(segT); oneShot = false; lightMove(null);
+    clearTimeout(segT); oneShot = false; lightMove(null); mv.animationCrossfadeDuration = 350;
     var lm = loopMove(); mv.animationName = lm.clip; playLoop(lm);
   }
   function playMove(m){
     clearTimeout(segT);
-    if (!m.once) { shotId++; moveKey = m.k; lightMove(null); oneShot = false; mv.animationName = m.clip; playLoop(m); return; }
+    if (!m.once) { shotId++; moveKey = m.k; lightMove(null); oneShot = false; mv.animationCrossfadeDuration = 350; mv.animationName = m.clip; playLoop(m); return; }
     var my = ++shotId;
-    lightMove(m);
+    lightMove(m); mv.animationCrossfadeDuration = 160;      // 걷거나 뛰다가도 동작의 첫머리가 묻히지 않게 빠르게 이어요
     if (oneShot && mv.animationName === m.clip) {   // 같은 동작을 또 누르면 처음부터 다시
       mv.currentTime = 0;
       mv.play({repetitions:1, pingpong:false});
