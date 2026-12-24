@@ -1450,16 +1450,30 @@
       var end = 0; v.calls.forEach(function(c){ end = Math.max(end, c.at + c.dur); });
       busyUntil = t0 + end;
     }
-    // 쿵! 작은 스피커에서도 들리게 낮은 소리에 배음과 잡음을 섞어요
+    // 쿵! 음높이가 미끄러지는 소리는 북(탐탐)처럼 들려서 쓰지 않아요. 대신 네 가지를 겹쳐요:
+    //  ① 땅이 눌리는 둔한 충격(거친 저음 잡음) ② 몸으로 느끼는 아주 낮은 울림 ③ 흙과 자갈이 으깨지는 소리 ④ 뒤따라 우르르 번지는 땅울림
+    var lastThud = -9;
     function thud(vol, big){
       unlock(); if (!ctx) return;
-      var t = ctx.currentTime + .005, len = .28 + .3 * big;
-      var out = ctx.createGain(); out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(vol * .95, t + .008); out.gain.exponentialRampToValueAtTime(.001, t + len);
-      out.connect(master); out.connect(verb);
-      var sh = ctx.createWaveShaper(); sh.curve = curve(3.5); sh.connect(out);
-      var o = ctx.createOscillator(); o.frequency.setValueAtTime(230 - 90 * big, t); o.frequency.exponentialRampToValueAtTime(75 - 30 * big, t + len * .6); o.connect(sh); o.start(t); o.stop(t + len);
-      var n = ctx.createBufferSource(); n.buffer = noiseBuf; var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520 - 200 * big;
-      var ng = ctx.createGain(); ng.gain.setValueAtTime(.9, t); ng.gain.exponentialRampToValueAtTime(.001, t + len * .5); n.connect(lp); lp.connect(ng); ng.connect(out); n.start(t, Math.random()); n.stop(t + len);
+      var t = ctx.currentTime + .005, gap = t - lastThud; lastThud = t;
+      var tail = (.3 + 1.1 * big) * (gap < .7 ? .6 : 1);                  // 달릴 때는 울림이 뭉개지지 않게 짧게
+      var out = ctx.createGain(); out.gain.value = vol * (1.75 - .85 * big); out.connect(master); out.connect(verb);
+      var sh = ctx.createWaveShaper(), dull = ctx.createBiquadFilter(); sh.curve = curve(2.6);
+      dull.type = 'lowpass'; dull.frequency.value = 330 - 130 * big; dull.Q.value = .5; sh.connect(dull); dull.connect(out);     // 날카로운 윗소리를 깎아 둔하게
+      function layer(at, up, len, g, type, f0, f1, q, to){
+        var e = ctx.createGain(); e.gain.setValueAtTime(.0001, t); e.gain.setValueAtTime(.0001, t + at); e.gain.exponentialRampToValueAtTime(g, t + at + up); e.gain.exponentialRampToValueAtTime(.0008, t + at + len); e.connect(to);
+        grain(t + at, len + .02, type, f0, q, e).exponentialRampToValueAtTime(f1, t + at + len);
+      }
+      var r = .92 + .16 * Math.random(), f = (330 - 150 * big) * r;          // 걸음마다 조금씩 다르게
+      layer(0, .012 + .012 * big, .16 + .16 * big, 3.2, 'lowpass', f * 1.5, f * .6, .5, sh);                              // ① 뒤꿈치
+      layer(.05 + .05 * big, .02, .16 + .2 * big, 1.9 * (.4 + .6 * big), 'lowpass', f * 1.1, f * .5, .5, sh);              // ① 발바닥 전체
+      var o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = 52 - 16 * big;                             // ② 미끄러지지 않는 낮은 소리
+      og.gain.setValueAtTime(.0001, t); og.gain.exponentialRampToValueAtTime(.55 * (.3 + .7 * big), t + .03); og.gain.exponentialRampToValueAtTime(.0008, t + .25 + .4 * big);
+      o.connect(og); og.connect(out); o.start(t); o.stop(t + .7);
+      for (var i = 0, n = 3 + Math.round(6 * big); i < n; i++)                                                              // ③
+        layer(.015 + (.05 + .2 * big) * Math.random(), .004, .03 + .05 * Math.random(), .22 * (1 - .6 * i / n), 'bandpass', 450 + 900 * Math.random(), 380, 1.2, out);
+      layer(.04, .09, tail, 2.4 * big, 'lowpass', 210, 85, .6, sh);                                                         // ④
+      layer(.12, .12, tail * .85, 1.1 * big, 'bandpass', 170, 110, 1, sh);
     }
     function env(vol, t, up, len){
       var g = ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(.001, vol), t + up); g.gain.exponentialRampToValueAtTime(.0008, t + len);
