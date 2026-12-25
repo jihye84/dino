@@ -235,7 +235,12 @@
   #arFlip{position:absolute;right:max(env(safe-area-inset-right),var(--gap));top:calc(50% + var(--btn)*0.65 + 14px);
     width:calc(var(--btn)*1.3);height:var(--btn);border-radius:calc(var(--radius)*.8);border:0;background:rgba(255,255,255,.92);
     color:var(--ink);flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:calc(var(--fs)*.8);box-shadow:0 2px 10px rgba(0,0,0,.2)}
-  #arFlip svg{width:calc(var(--btn)*.4);height:calc(var(--btn)*.4)}
+  #arFace{position:absolute;right:max(env(safe-area-inset-right),var(--gap));bottom:calc(50% + var(--btn)*0.65 + 14px);
+    width:calc(var(--btn)*1.3);height:var(--btn);border-radius:calc(var(--radius)*.8);border:0;background:rgba(255,255,255,.92);
+    color:var(--ink);flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:calc(var(--fs)*.8);white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+  #arFace.on{background:var(--accent);color:var(--accent-ink)}
+  body:not(.real) #arFace{display:none !important}
+  #arFace svg,#arFlip svg{width:calc(var(--btn)*.4);height:calc(var(--btn)*.4)}
   #flash{pointer-events:none !important}
 
   /* ── 다모아에서 왔을 때만 보이는 것 ── */
@@ -292,6 +297,7 @@
     <div id="arHint" class="card arOnly"><span class="whenReal">바닥을 비추면서 천천히 움직여 보세요<br>공룡이 저 멀리서 와요</span><span class="whenDesk">바닥이나 책상을 비추면서<br>천천히 움직여 보세요</span></div>
 
     <button id="arShutter" class="arOnly" aria-label="사진 찍기"><span></span></button>
+    <button id="arFace" class="arOnly"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9c2-4 7-5 11-4 4 .8 7 3 7 6v2H11l-1 2h9l-1 3H9c-4 0-6-4-6-9z"/><path d="M12 9h.01"/></svg><span>얼굴 보기</span></button>
     <button id="arFlip" class="arOnly" aria-label="앞 카메라로 바꾸기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 12.5a3 3 0 0 1 5.5-1.5M15 14a3 3 0 0 1-5.5 1.5"/><path d="M14.5 9v2h-2M9.5 17v-2h2"/></svg><b>셀카</b></button>
     <div id="toast" role="status" style="pointer-events:none !important;position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:35;display:none;max-width:86vw;padding:16px 20px;border-radius:16px;background:rgba(31,42,36,.92);color:#fff;font:600 16px/1.5 system-ui,sans-serif;text-align:center;white-space:nowrap"></div>
     <button id="dmBack" class="card dmOnly noAr noPhoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>다모아</button>
@@ -371,33 +377,40 @@
   // walk: 걸어오기 — ts 빠르기, v 동작이 원래 빠르기일 때 나아가는 속도(m/s), far 얼마나 멀리서 오나(m), drop 발이 뜨는 동작이면 그만큼 내리기(m)
   // beats: 동작마다 소리·진동이 날 순간(초) — step 발 닿기, tail 꼬리가 가장 빠를 때, snap 입 닫기, butt 박치기, rip 풀 뜯기, chew 턱을 다물 때. per가 있으면 그 간격으로 되풀이
   // edge: at·turn대로 섰을 때 가장 먼 발끝까지의 거리(m). 방이 그보다 좁으면 room대로 서요 — turn 몸 돌리기(도), side 옆으로(m, +오른쪽), back 서는 점에서 가장 먼 발끝까지(m)
+  // near(얼굴 보기): b 굽히는 등뼈·목뼈(몸통→머리), h 머리뼈, m 주둥이 뼈, y 얼굴 높이(m), d 나와의 거리(m), p 모두 합쳐 굽히는 각도, dip 주둥이가 처지는 각도, l 정면에서 비스듬히 보는 각도, o 옆으로(m)
   // moves: 동작 버튼(최대 4개) — once: 한 번만 하고 원래 동작으로, pingpong: 앞뒤로 오가며 반복
   var DINOS = [
-    {id:'TRex', name:'티라노사우루스', short:'티라노', fact:'고기를 먹어요 · 몸길이 약 12m', real:12, desk:0.40, voice:'trex',
+    {id:'TRex', near:{b:['bn_Spine15_5','bn_Spine26_6','bn_Neck7_7','bn_Neck18_8','bn_Neck29_9'], h:'bn_Head10_10', m:'bn_Tongue314_14', y:1.2, d:3.7, p:58, dip:4, l:20, o:-.2},
+      name:'티라노사우루스', short:'티라노', fact:'고기를 먹어요 · 몸길이 약 12m', real:12, desk:0.40, voice:'trex',
       stand:[0,.25], edge:5.2, room:{turn:70, side:-.85, back:1.37}, at:4, turn:50, heavy:.75, head:[0,4.0,4.6], hl:2.2, bone:'bn_Head10_10', off:[18.28,94.25,0], foot:[.9,0,.25], box:[-1.56,1.55,4.71,-6.34,5.66], tall:4.7, walk:{clip:'run', ts:.5, v:10, far:16, drop:.12},
       beats:{'run':{per:1.333, step:[.12,.81]}, 'attack_tail':{tail:[1.2,2.4]}, 'bite_short':{growl:[.08,1.58], glen:[.95,.6], snap:[.94,1.53]}},
       moves:[{k:'idle',label:'가만히',clip:'idle'},{k:'run',label:'달리기',clip:'run'},{k:'bite',label:'물기',clip:'bite_short',once:true},{k:'tail',label:'꼬리 치기',clip:'attack_tail',once:true}],
       roar:{clip:'roar_short', once:true, delay:0.45}},
-    {id:'Triceratops', name:'트리케라톱스', short:'트리케라', ver:'?v=3', fact:'풀을 먹어요 · 몸길이 약 9m', real:9, desk:0.34, voice:'trice',
+    {id:'Triceratops', near:{b:['Bone002_03','Bone003_04'], h:'Bone004_05', m:'Bone005_end_028', y:1.4, d:3.5, p:18, dip:45, l:26, o:-.25},
+      name:'트리케라톱스', short:'트리케라', ver:'?v=3', fact:'풀을 먹어요 · 몸길이 약 9m', real:9, desk:0.34, voice:'trice',
       stand:[0,1.2], edge:6.4, room:{turn:95, side:-.7, back:1.13}, at:4, turn:40, heavy:.75, head:[0,2.35,2.8], hl:2.2, foot:[.9,0,1.25], box:[-1.24,1.25,3.89,-4.11,4.57], tall:3.9,
       beats:{'Armature|eating':{rip:[1.62,2.5], chew:[3.2,3.92,4.64,5.36,6.08]}},
       moves:[{k:'idle',label:'가만히',clip:'Armature|idle'},{k:'eat',label:'풀 먹기',clip:'Armature|eating',once:true}],
       roar:{clip:'Armature|bite', once:true, delay:0.3}},
-    {id:'Stegosaurus', name:'스테고사우루스', short:'스테고', fact:'풀을 먹어요 · 몸길이 약 9m', real:9, desk:0.34, voice:'stego',
+    {id:'Stegosaurus', near:{b:['Neck1_00','Neck2_06','Neck3_07','Neck4_08'], h:'Head_09', m:'Tongue3_end_045', y:1.35, d:1.9, p:30, dip:10, l:32},
+      name:'스테고사우루스', short:'스테고', fact:'풀을 먹어요 · 몸길이 약 9m', real:9, desk:0.34, voice:'stego',
       stand:[0,.15], edge:5.3, room:{turn:95, side:-.3, back:.83}, at:3.4, turn:50, heavy:.6, head:[0,2.4,1.9], hl:1.1, foot:[.6,0,.15], box:[-1.06,1.59,4.74,-6.26,2.68], tall:4.7, walk:{clip:'Walk', ts:.7, v:1.9, far:8},
       beats:{'Walk':{per:1.208, step:[.59,1.14]}, 'Run':{per:.833, step:[.1,.62]}, 'TailWhip':{tail:[.79]}},
       moves:[{k:'idle',label:'가만히',clip:'IdleA'},{k:'walk',label:'걷기',clip:'Walk'},{k:'run',label:'달리기',clip:'Run'},{k:'tail',label:'꼬리 치기',clip:'TailWhip',once:true}],
       roar:{clip:'Roar', once:true, delay:0.3}},
-    {id:'Velociraptor', name:'벨로키랍토르', short:'랍토르', fact:'고기를 먹어요 · 몸길이 약 2m', real:2, desk:0.24, voice:'raptor',
+    {id:'Velociraptor', near:{b:['Neck_1_06','Neck_2_07','Neck_3_08'], h:'Head_09', m:'Jaw_2_end_016', y:.88, d:1.25, p:-10, dip:0, l:30},
+      name:'벨로키랍토르', short:'랍토르', fact:'고기를 먹어요 · 몸길이 약 2m', real:2, desk:0.24, voice:'raptor',
       stand:[0,0], edge:2.2, room:{turn:35, side:0, back:.3}, at:1.9, turn:35, heavy:1, head:[0,.88,.62], hl:.34, foot:[.2,0,-.07], box:[-.27,.31,.96,-1.06,.8], tall:.96, walk:{clip:'Walk', ts:1, v:1.25, far:6},
       beats:{'Walk':{per:1.29, step:[.48,1.15]}, 'Sprint':{per:1, step:[.38,.88]}, 'Bite_01':{growl:[.12,1.14], glen:[1,.75], snap:[1.08]}},
       moves:[{k:'idle',label:'가만히',clip:'Idle_02'},{k:'walk',label:'걷기',clip:'Walk'},{k:'run',label:'달리기',clip:'Sprint'},{k:'bite',label:'물기',clip:'Bite_01',once:true}],
       roar:{clip:'Roar_01', once:true, delay:0.25}},
-    {id:'Brachiosaurus', name:'브라키오사우루스', short:'브라키오', fact:'풀을 먹어요 · 몸길이 약 22m', real:22, desk:0.50, voice:'apato',
+    {id:'Brachiosaurus', near:{b:['Bip001_Neck_31_32','Bip001_Neck1_16_17','Bip001_Neck2_15_16','Bip001_Neck3_14_15','Bip001_Neck4_13_14','Bip001_Neck5_12_13','Bip001_Neck6_11_12','Bip001_Neck7_10_11','Bip001_Neck8_9_10','Bip001_Neck9_8_9'], h:'Bip001_Head_7_8', m:'Bone023_0_1', y:1.35, d:2.9, p:72, dip:22, l:48, o:-.3},
+      name:'브라키오사우루스', short:'브라키오', fact:'풀을 먹어요 · 몸길이 약 22m', real:22, desk:0.50, voice:'apato',
       stand:[1.8,0], edge:7.8, room:{turn:90, side:-2.9, back:1.39}, at:6, turn:70, heavy:.6, face:-90, head:[-9.3,6.5,-1.7], hl:4.2, bone:'Bip001_Head_7_8', foot:[.1,0,.95], box:[-9.91,13.55,5.12,-4.15,1.56], tall:5.1,
       moves:[{k:'idle',label:'가만히',clip:'idle',pingpong:true}],
       roar:null},
-    {id:'Pachycephalosaurus', name:'파키케팔로사우루스', short:'파키', ver:'?v=2', fact:'박치기를 잘해요 · 몸길이 약 4.5m', real:4.5, desk:0.30, voice:'pachy',
+    {id:'Pachycephalosaurus', near:{b:['Spine3_05','Neck1_06','Neck2_07','Neck3_08'], h:'Head_09', m:'TopJaw_end_085', y:1.35, d:2.1, p:30, dip:28, l:26},
+      name:'파키케팔로사우루스', short:'파키', ver:'?v=2', fact:'박치기를 잘해요 · 몸길이 약 4.5m', real:4.5, desk:0.30, voice:'pachy',
       stand:[0,-.2], edge:2.9, room:{turn:40, side:-.5, back:.3}, at:2.6, turn:35, heavy:.85, head:[0,2.15,1.3], hl:.8, foot:[.3,0,-.25], box:[-1.31,.62,2.52,-2.48,1.7], tall:2.5, walk:{clip:'Walk', ts:.85, v:1.05, far:5},
       beats:{'Walk':{per:1.62, step:[.79,1.54]}, 'Run':{per:1.21, step:[.4,1.0]}, 'Headbutt':{step:[.6], butt:[1.25]}},
       moves:[{k:'idle',label:'가만히',clip:'IdleA'},{k:'walk',label:'걷기',clip:'Walk'},{k:'run',label:'달리기',clip:'Run'},{k:'head',label:'박치기',clip:'Headbutt',once:true}],
@@ -625,7 +638,7 @@
 
   /* AR 화면에서 버튼을 눌러도 공룡이 그쪽으로 옮겨 가지 않게 */
   document.getElementById('dock').addEventListener('beforexrselect', function(e){ e.preventDefault(); });
-  ['info','shotPop','arShutter','arFlip','toast','dmCover'].forEach(function(id){ document.getElementById(id).addEventListener('beforexrselect', function(e){ e.preventDefault(); }); });
+  ['info','shotPop','arShutter','arFlip','arFace','toast','dmCover'].forEach(function(id){ document.getElementById(id).addEventListener('beforexrselect', function(e){ e.preventDefault(); }); });
 
   /* ── AR 버튼 / QR ─────────────────────────── */
   var isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -665,8 +678,10 @@
      도중에 또 누르면 하던 일을 통째로 버리고 새로 시작하니, 마지막에 누른 것만 남아요. */
   var W8 = null, arN = 0, arT0 = 0, reloads = 0, gen = 0, seen = {}, late = false;
   function now0(){ return performance.now(); }
-  function place(quick){
-    gen++;
+  function place(quick, face){
+    gen++; bow.on = !!face; bow.go = null; bow.w = 0;
+    var fb = document.getElementById('arFace'); fb.classList.toggle('on', bow.on); fb.querySelector('span').textContent = bow.on ? '일어서기' : '얼굴 보기';
+    if (sizeMode === 'real') document.getElementById('sizeTip').textContent = bow.on ? '얼굴이 눈앞으로 내려와요' : '발밑부터 머리까지 천천히 올려다보세요';
     if (tween) { cancelAnimationFrame(tween); tween = null; }
     if (yaw) { yaw = 0; mv.orientation = '0deg 0deg 0deg'; }
     mv.classList.remove('too-close');
@@ -683,6 +698,54 @@
     mv.timeScale = isAR() && sizeMode === 'desk' ? 1 : cur.heavy;
     backToLoop();
   }
+  /* ── 얼굴 보기 ─────────────────
+     진짜 크기에서 얼굴을 찍으려고 폰을 천장으로 들면 바닥이 안 보여 폰이 위치를 잃어요.
+     그래서 공룡이 옆으로 걸어와 등과 목을 굽혀 얼굴을 눈앞으로 내려 줘요. 동작(숨쉬기·울음·물기)은 그 위에 그대로 얹혀요. */
+  var bow = { on:false, w:0, go:null, t:0, saved:[], bones:null, of:null };
+  function bowBones(sc){
+    if (bow.of === cur && bow.bones && bow.bones.h.parent) return bow.bones;
+    var n = cur.near, M = {}; sc.traverse(function(o){ if (o.isBone) M[o.name] = o; });
+    var B = { b: n.b.map(function(x){ return M[x]; }), h: M[n.h], m: M[n.m] };
+    if (!B.h || !B.m || B.b.some(function(x){ return !x; })) return null;
+    bow.of = cur; bow.bones = B; return B;
+  }
+  // 뼈 하나를 세상 기준 회전 R만큼 더 돌리기
+  function twist(b, R){
+    var P = R.clone(); b.parent.getWorldQuaternion(P);
+    b.quaternion.premultiply(P.clone().invert().multiply(R).multiply(P)); b.updateMatrix(); b.updateWorldMatrix(false, false);
+  }
+  function bowDown(sc, w, go){       // go: { q: 받침 방향, yaw: 나를 보도록 목을 트는 각도, at: 얼굴이 올 자리, look: 주둥이가 볼 쪽 }
+    var B = bowBones(sc), n = cur.near; if (!B) return false;
+    var all = B.b.concat([B.h]); bow.saved = all.map(function(b){ return [b, b.quaternion.clone()]; });
+    var V = sc.position.clone().set(0, 0, 0), Q = B.h.quaternion.clone(), up = V.clone().set(0, 1, 0), f = (cur.face || 0) * Math.PI / 180, k = B.b.length;
+    var fw = V.clone().set(Math.sin(f), 0, Math.cos(f)).applyQuaternion(go.q);
+    for (var i = 0; i < k; i++) {
+      var y = -go.yaw * w * (i + 1) / k, ax = up.clone().cross(fw.clone().applyQuaternion(Q.clone().setFromAxisAngle(up, y))).normalize();
+      twist(B.b[i], Q.clone().setFromAxisAngle(ax, n.p * Math.PI / 180 / k * w).multiply(Q.clone().setFromAxisAngle(up, -go.yaw * w / k)));
+    }
+    function tip(o){ o.updateWorldMatrix(false, false); return V.clone().setFromMatrixPosition(o.matrixWorld); }
+    function sync(){ all[0].updateMatrixWorld(true); }
+    sync();
+    if (go.at) for (var it = 0; it < 8; it++) {        // 숨쉬고 두리번거려도 얼굴이 정한 자리에 머물게 조금씩 당겨요
+      var c = tip(B.h).lerp(tip(B.m), .45);
+      for (i = 0; i < k; i++) {
+        var o = tip(B.b[i]), a = c.clone().sub(o).normalize(), g = go.at.clone().sub(o).normalize();
+        twist(B.b[i], Q.clone().setFromUnitVectors(a, g).slerp(Q.clone().set(0, 0, 0, 1), 1 - w * 2.4 / k)); sync(); c = tip(B.h).lerp(tip(B.m), .45);
+      }
+    }
+    if (go.look) {
+      var d = tip(B.m).sub(tip(B.h)).normalize();
+      twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0, 1), 1 - w * .9)); sync();
+    }
+    return true;
+  }
+  function unbend(sc){ if (!bow.saved.length) return; bow.saved.forEach(function(x){ x[0].quaternion.copy(x[1]); x[0].updateMatrix(); }); bow.saved[0][0].updateMatrixWorld(true); bow.saved = []; }
+  function bowHook(sc){
+    if (sc.__bow) return; sc.__bow = true;
+    sc.onBeforeRender = function(){ if (bow.on && bow.go && bow.w > 0 && isAR() && shown === cur && !bow.saved.length) bowDown(sc, bow.w, bow.go); };
+    sc.onAfterRender = function(){ unbend(sc); };
+  }
+  document.getElementById('arFace').onclick = function(){ if (isAR() && sizeMode === 'real' && !(W8 && now0() - W8.t0 < 500)) place(true, !bow.on); };
   // 손가락 끌기·두 손가락 동작이 걸린 채로 남아 있지 않게
   function letGo(ar){
     ar.isTranslating = ar.isRotating = ar.isTwoHandInteraction = ar.wasTwoFingering = false; ar.firstRatio = 0;
@@ -747,6 +810,7 @@
   mv.addEventListener('ar-tap-place', function(){
     if (!lastAr || !scene) return;
     late = false; if (lastAr.placementBox) lastAr.placementBox.offsetHeight = 0; scene.setShadowOffset(0);
+    if (bow.on) { if (spotNow && !W8) lastAr.goalPosition.copy(spotNow); return; }                       // 얼굴 보기에서는 자리를 지켜요
     if (W8) { if (W8.foot) W8.foot = [lastAr.goalPosition.x, lastAr.goalPosition.z]; return; }   // 걸어오는 중에 누르면 그리로 걸어와요
     if (sizeMode !== 'real') return;      // 진짜 크기에서는 몸 한가운데가 아니라 발이 누른 곳에 오게
     if (Floor.y() !== null && Math.abs(lastAr.goalPosition.y - Floor.y()) > .3) { if (spotNow) lastAr.goalPosition.copy(spotNow); doRoar(); return; }   // 가구 위나 벽이면 옮기지 않아요
@@ -771,7 +835,7 @@
   mv.__lost = function(ar, sc){
     if (!arReady || !camQ0 || shown !== cur) return false;
     var now = now0(); if (!lostT) { lostT = now; lostSaid = false; }
-    if (!lostSaid && now - lostT > 1500) { lostSaid = true; toast('여기는 폰이 위치를 찾기 어려워요.<br>바닥이나 물건을 잠깐 비춰 주세요.'); }
+    if (!lostSaid && now - lostT > 1500) { lostSaid = true; toast('여기는 폰이 위치를 찾기 어려워요.<br>바닥이나 물건을 잠깐 비춰 주세요.' + (sizeMode === 'real' && !bow.on ? '<br>얼굴은 <b>얼굴 보기</b>로 찍으면 쉬워요.' : '')); }
     letGo(ar); beat();
     if (gyro && gyro0) {
       // 지금 카메라 방향 = (마지막 방향)·S⁻¹·(그때 센서)⁻¹·(지금 센서)·S → 카메라 대신 세상을 거꾸로 돌려요
@@ -888,6 +952,7 @@
     else ar.goalScale = Math.max(k1 * .4, Math.min(k1 * 4, ar.goalScale));   // 두 손가락으로 키우고 줄이는 한계
     if (W8 || real || late || arN % 5 === 0) Floor.look(ar, cx, cy, cz);
     var floor = Floor.y();
+    if (bow.on && bow.go && !W8) { bow.w = ease(Math.min(1, (now - bow.t) / 1500)); bow.go.q = pv.quaternion; if (floor !== null) bow.go.at.y += (floor + bow.go.y - bow.go.at.y) * .12; }
     if (!W8) {
       if (ar.initialHitSource) { ar.initialHitSource.cancel && ar.initialHitSource.cancel(); ar.initialHitSource = null; }
       if (real) {
@@ -936,6 +1001,29 @@
       W8.turn = fit ? cur.room.turn : cur.turn;
       W8.foot = [cx + dx * dep - dz * sd, cz + dz * dep + dx * sd];
       W8.base = Math.atan2(-dx, -dz);                              // 나를 바라보는 방향
+      if (bow.on) {
+        // 얼굴이 정면 d미터 앞에 오도록, 몸은 방 안에 들어오게 옆으로 세우고 발 자리를 거꾸로 구해요
+        bowHook(sc);
+        var nr = cur.near, so = nr.o || 0, D = Math.min(nr.d, R + 1);
+        var V0 = pv.position.clone(), BB = bowBones(sc), t1 = sc.getTarget(), l1 = cur.stand[0] - t1.x, l2 = cur.stand[1] - t1.z, bestA = null;
+        pv.scale.set(1, 1, 1); pv.position.set(0, 0, 0);
+        if (!BB) bow.on = false;
+        else {
+          for (var An = 50; An <= 130; An += 10) {       // 발까지 방 안에 들어오는 가장 작은 각도 (얼굴은 늘 나를 비스듬히 봐요)
+            var ps = W8.base + (An - (cur.face || 0)) * Math.PI / 180, yw = Math.min(nr.t || 60, Math.max(0, An - nr.l)) * Math.PI / 180;
+            pv.quaternion.set(0, Math.sin(ps / 2), 0, Math.cos(ps / 2)); sc.updateMatrixWorld(true);
+            var q0 = pv.quaternion.clone(); bowDown(sc, 1, { q: q0, yaw: yw });
+            var hp = V0.clone().setFromMatrixPosition(BB.h.matrixWorld).lerp(V0.clone().setFromMatrixPosition(BB.m.matrixWorld), .45); unbend(sc);
+            var c1 = Math.cos(ps), s1 = Math.sin(ps), ft = [cx + dx * D - dz * so - hp.x + (l1 * c1 + l2 * s1), cz + dz * D + dx * so - hp.z + (-l1 * s1 + l2 * c1)];
+            var fd = (ft[0] - cx) * dx + (ft[1] - cz) * dz;
+            if (!bestA || fd < bestA.fd - .05) bestA = { fd: fd, A: An, ft: ft, q: q0, yaw: yw };
+            if (fd <= R - .9) break;
+          }
+          W8.turn = bestA.A; W8.foot = bestA.ft; q0 = bestA.q; yw = bestA.yaw;
+          var la = W8.base + nr.l * Math.PI / 180, dp = nr.dip * Math.PI / 180;
+          W8.go = { q: q0, yaw: yw, y: nr.y, at: V0.clone().set(cx + dx * D - dz * so, 0, cz + dz * D + dx * so), look: V0.clone().set(Math.sin(la) * Math.cos(dp), -Math.sin(dp), Math.cos(la) * Math.cos(dp)) };
+        }
+      }
       W8.t = 0; W8.last = now; W8.n = 0; W8.far = cur.walk ? cur.walk.far : 0;
       if (W8.quick) {                   // 다시 온 공룡은 1초 남짓만에
         if (cur.walk) W8.far = Math.min(W8.far, cur.walk.v * cur.walk.ts * 1.5);
@@ -972,6 +1060,7 @@
     if (W8.st === 'walk' ? off <= 0 : W8.t > 3.2) {
       sc.setShadowOffset(0); sc.setShadowIntensity(1); mv.__shadowRefresh = 6;
       seen[cur.id] = true;
+      if (bow.on) { bow.go = W8.go; bow.go.at.y = W8.fy + bow.go.y; bow.t = now; bow.w = 0; settled(); document.getElementById('sizeTip').textContent = '폰을 그대로 세워 들고 찍어 보세요'; return; }
       settled();
       setTimeout(function(){ if (token === gen && isAR() && !W8) doRoar(); }, 500);
     }
@@ -1284,7 +1373,7 @@
 
   /* ── AR 화면 그대로 사진 찍기 (카메라 화면 + 공룡) ── */
   document.getElementById('arShutter').onclick = function(){
-    if (lostT) { lostSaid = true; toast('지금은 폰이 위치를 찾는 중이라 찍을 수 없어요.<br>바닥이나 물건을 잠깐 비춘 뒤 눌러 주세요.'); return; }
+    if (lostT) { lostSaid = true; toast('지금은 폰이 위치를 찾는 중이라 찍을 수 없어요.<br>바닥이나 물건을 잠깐 비춘 뒤 눌러 주세요.' + (sizeMode === 'real' && !bow.on ? '<br>얼굴은 <b>얼굴 보기</b>로 찍으면 쉬워요.' : '')); return; }
     Roar.unlock(); shutterSound();
     var fl = document.getElementById('flash'); fl.classList.add('on'); setTimeout(function(){ fl.classList.remove('on'); }, 60);
     mv.__captureSize = [Math.round(innerWidth * Math.min(3, devicePixelRatio || 1)), Math.round(innerHeight * Math.min(3, devicePixelRatio || 1))];
