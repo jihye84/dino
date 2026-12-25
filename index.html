@@ -41,7 +41,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script type="module" src="vendor/model-viewer.min.js?v=8"></script>
+<script type="module" src="vendor/model-viewer.min.js?v=9"></script>
 <script src="vendor/qrcode.js"></script>
 <style>
   :root{
@@ -1403,7 +1403,7 @@
     } else {
       var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#bcdccb'); gr.addColorStop(1, '#f4fbf6');
       g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      toast('이 휴대폰은 AR 사진에<br>카메라 화면을 담지 못해서<br>공룡만 찍혔어요.<br><small style="font-weight:400;opacity:.7">' + String(d.camErr || '').replace(/[<>&]/g, '').slice(0, 60) + '</small>');
+      toast('이 휴대폰은 AR 사진에<br>카메라 화면을 담지 못해서<br>공룡만 찍혔어요.<br><small style="font-weight:400;opacity:.7;word-break:break-all;white-space:normal">' + String(d.camErr || '').replace(/[<>&]/g, '').slice(0, 60) + '</small>');
     }
     g.drawImage(rgbaCanvas(d.fg, W, H, false, true), 0, 0);
     showShot(c);
