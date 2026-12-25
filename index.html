@@ -681,9 +681,8 @@
   var W8 = null, arN = 0, arT0 = 0, reloads = 0, gen = 0, seen = {}, late = false;
   function now0(){ return performance.now(); }
   function place(quick, face){
-    gen++; arMode = { size: sizeMode, face: !!face && sizeMode === 'real' }; bow.on = !!face; bow.go = null; bow.w = 0;
-    var fb = document.getElementById('arFace'); fb.classList.toggle('on', bow.on); fb.querySelector('span').textContent = bow.on ? '일어서기' : '얼굴 보기';
-    if (sizeMode === 'real') document.getElementById('sizeTip').textContent = bow.on ? '얼굴이 눈앞으로 내려와요' : '발밑부터 머리까지 천천히 올려다보세요';
+    gen++; arMode = { size: sizeMode, face: !!face && sizeMode === 'real' }; bow.on = !!face; bow.go = null; bow.w = bow.p = 0; bow.want = false; bow.move = null;
+    faceLabel();
     if (tween) { cancelAnimationFrame(tween); tween = null; }
     if (yaw) { yaw = 0; mv.orientation = '0deg 0deg 0deg'; }
     mv.classList.remove('too-close');
@@ -703,13 +702,19 @@
   /* ── 얼굴 보기 ─────────────────
      진짜 크기에서 얼굴을 찍으려고 폰을 천장으로 들면 바닥이 안 보여 폰이 위치를 잃어요.
      그래서 공룡이 옆으로 걸어와 등과 목을 굽혀 얼굴을 눈앞으로 내려 줘요. 동작(숨쉬기·울음·물기)은 그 위에 그대로 얹혀요. */
-  var bow = { on:false, w:0, go:null, t:0, saved:[], bones:null, of:null };
+  var bow = { on:false, w:0, p:0, go:null, want:false, move:null, last:0, saved:[], bones:null, of:null };
   function bowBones(sc){
     if (bow.of === cur && bow.bones && bow.bones.h.parent) return bow.bones;
     var n = cur.near, M = {}; sc.traverse(function(o){ if (o.isBone) M[o.name] = o; });
     var B = { b: n.b.map(function(x){ return M[x]; }), h: M[n.h], m: M[n.m] };
     if (!B.h || !B.m || B.b.some(function(x){ return !x; })) return null;
+    // 정수리가 어느 쪽인지 기억해 두었다가, 고개를 돌린 뒤 갸우뚱해지면 바로 세워요
+    B.h.updateWorldMatrix(true, false); var hq = B.h.quaternion.clone(); B.h.getWorldQuaternion(hq); B.up = sc.position.clone().set(0, 1, 0).applyQuaternion(hq.invert());
     bow.of = cur; bow.bones = B; return B;
+  }
+  function faceLabel(){
+    var fb = document.getElementById('arFace'); fb.classList.toggle('on', bow.on); fb.querySelector('span').textContent = bow.on ? '일어서기' : '얼굴 보기';
+    if (sizeMode === 'real') document.getElementById('sizeTip').textContent = bow.on ? '폰을 그대로 세워 들고 찍어 보세요' : '발밑부터 머리까지 천천히 올려다보세요';
   }
   // 뼈 하나를 세상 기준 회전 R만큼 더 돌리기
   function twist(b, R){
@@ -737,17 +742,75 @@
     }
     if (go.look) {
       var d = tip(B.m).sub(tip(B.h)).normalize();
-      twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0, 1), 1 - w * .9)); sync();
+twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0, 1), 1 - w * .9)); sync();
+      var ax2 = tip(B.m).sub(tip(B.h)).normalize(), hw = Q.clone(); B.h.getWorldQuaternion(hw);
+      var u1 = B.up.clone().applyQuaternion(hw).projectOnPlane(ax2).normalize(), u2 = up.clone().projectOnPlane(ax2).normalize();
+      var ro = Math.atan2(u1.clone().cross(u2).dot(ax2), u1.dot(u2)); twist(B.h, Q.clone().setFromAxisAngle(ax2, ro * w * .85)); sync();
     }
     return true;
   }
   function unbend(sc){ if (!bow.saved.length) return; bow.saved.forEach(function(x){ x[0].quaternion.copy(x[1]); x[0].updateMatrix(); }); bow.saved[0][0].updateMatrixWorld(true); bow.saved = []; }
+  // 받침을 (0,0,0)에 psi로 돌려 놓고 고개를 다 숙였을 때 얼굴이 오는 자리
+  function facePos(sc, psi, yaw){
+    var pv = sc.scenePivot, V = pv.position.clone(); pv.scale.set(1, 1, 1); pv.position.set(0, 0, 0); pv.quaternion.set(0, Math.sin(psi / 2), 0, Math.cos(psi / 2)); sc.updateMatrixWorld(true);
+    var q = pv.quaternion.clone(); if (!bowDown(sc, 1, { q: q, yaw: yaw })) return null;
+    var B = bow.bones, h = V.clone().setFromMatrixPosition(B.h.matrixWorld).lerp(V.clone().setFromMatrixPosition(B.m.matrixWorld), .45); unbend(sc);
+    return { x: h.x, z: h.z, q: q };
+  }
+  function faceGo(sc, q, yaw, x, z, base, side){      // side: 몸이 오른쪽(+1)을 보는지 왼쪽(-1)을 보는지
+    var n = cur.near, la = base + side * n.l * Math.PI / 180, dp = n.dip * Math.PI / 180, V = sc.position.clone();
+    return { q: q, yaw: yaw, y: n.y, at: V.clone().set(x, 0, z), look: V.clone().set(Math.sin(la) * Math.cos(dp), -Math.sin(dp), Math.cos(la) * Math.cos(dp)) };
+  }
+  // 얼굴이 정면 d미터 앞에 오도록, 몸은 방 안에 들어오게 옆으로 세우고 발 자리를 거꾸로 구해요
+  function faceSpot(sc, cx, cz, dx, dz, R, base){
+    var n = cur.near, so = n.o || 0, D = Math.min(n.d, R + 1), t = sc.getTarget(), l1 = cur.stand[0] - t.x, l2 = cur.stand[1] - t.z, best = null, X = cx + dx * D - dz * so, Z = cz + dz * D + dx * so;
+    for (var A = 50; A <= 130; A += 10) {             // 발까지 방 안에 들어오는 가장 작은 각도 (얼굴은 늘 나를 비스듬히 봐요)
+      var psi = base + (A - (cur.face || 0)) * Math.PI / 180, yaw = Math.min(60, Math.max(0, A - n.l)) * Math.PI / 180, h = facePos(sc, psi, yaw); if (!h) return null;
+      var c = Math.cos(psi), s = Math.sin(psi), px = X - h.x, pz = Z - h.z, ft = [px + (l1 * c + l2 * s), pz + (-l1 * s + l2 * c)], fd = (ft[0] - cx) * dx + (ft[1] - cz) * dz;
+      if (!best || fd < best.fd - .05) best = { fd: fd, A: A, ft: ft, psi: psi, x: px, z: pz, go: faceGo(sc, h.q, yaw, X, Z, base, 1) };
+      if (fd <= R - .9) break;
+    }
+    return best;
+  }
+  // 지금 선 자리에서 발은 그대로 두고 고개만 돌려도 얼굴이 화면에 들어오는지
+  function faceHere(sc, x, z, psi, cx, cz, dx, dz, base){
+    // 목이 자연스럽게 돌아가는 만큼(85도)만. 더 꺾어야 하면 몸을 옮겨요
+    var turn = Math.atan2(Math.sin(psi + (cur.face || 0) * Math.PI / 180 - base), Math.cos(psi + (cur.face || 0) * Math.PI / 180 - base));
+    if (Math.abs(turn) > (85 + cur.near.l) * Math.PI / 180) return null;
+    var n = cur.near, best = null, side = Math.sin(psi + (cur.face || 0) * Math.PI / 180 - base) >= 0 ? 1 : -1;
+    for (var a = -8; a <= 80; a += 8) {              // 나를 향하는 쪽으로만 (반대로 꺾으면 얼굴이 제 몸에 가려요)
+      var yaw = side * a * Math.PI / 180, h = facePos(sc, psi, yaw); if (!h) return null;
+      var u = x + h.x - cx, v = z + h.z - cz, f = u * dx + v * dz, L = Math.max(n.d * .88, Math.min(n.d * 1.5, f)), so = (n.o || 0) * L / n.d, X = cx + dx * L - dz * so, Z = cz + dz * L + dx * so;
+      var e = Math.hypot(x + h.x - X, z + h.z - Z);
+      if (!best || e < best.e) best = { e: e, go: faceGo(sc, h.q, yaw, X, Z, base, side) };
+    }
+    return best && best.e < n.d * .1 ? best : null;
+  }
+  // 얼굴 보기 단추: 걸어 들어오지 않고 그 자리에서 바로. 얼굴이 화면 밖이면 고개를 숙이며 몇 걸음만 옮겨요
+  function faceNow(ar, sc, cx, cz, dx, dz){
+    var pv = sc.scenePivot, x = pv.position.x, y = pv.position.y, z = pv.position.z, psi = ar.goalYaw, base = Math.atan2(-dx, -dz);
+    bowHook(sc); unbend(sc); if (!bowBones(sc)) { bow.on = false; return; }
+    var hit = faceHere(sc, x, z, psi, cx, cz, dx, dz, base), to = hit ? null : faceSpot(sc, cx, cz, dx, dz, Floor.room(cx, cz, dx, dz), base);
+    putAt(ar, sc, x, y, z, psi, 1); sc.updateMatrixWorld(true);
+    bow.go = hit ? hit.go : to.go; bow.go.at.y = y + bow.go.y; bow.p = 0; bow.move = null;
+    if (to) {
+      var dy = to.psi - psi; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      bow.move = { t: now0(), x: x, z: z, psi: psi, X: to.x, Z: to.z, dy: dy, n: 0, ms: Math.min(2300, 1000 + 170 * Math.hypot(to.x - x, to.z - z)) };
+      if (cur.walk) { mv.animationCrossfadeDuration = 160; mv.animationName = cur.walk.clip; mv.play(); }
+    }
+  }
   function bowHook(sc){
     if (sc.__bow) return; sc.__bow = true;
-    sc.onBeforeRender = function(){ if (bow.on && bow.go && bow.w > 0 && isAR() && shown === cur && !bow.saved.length) bowDown(sc, bow.w, bow.go); };
+    sc.onBeforeRender = function(){ if (bow.go && bow.w > 0 && isAR() && shown === cur && !bow.saved.length) bowDown(sc, bow.w, bow.go); };
     sc.onAfterRender = function(){ unbend(sc); };
   }
-  document.getElementById('arFace').onclick = function(){ if (isAR() && sizeMode === 'real' && !(W8 && now0() - W8.t0 < 500)) place(true, !bow.on); };
+  document.getElementById('arFace').onclick = function(){
+    if (!isAR() || sizeMode !== 'real') return;
+    if (W8) { if (now0() - W8.t0 > 500) place(true, !bow.on); return; }      // 아직 걸어오는 중이면 도착하자마자
+    bow.on = !bow.on; bow.want = bow.on; arMode = { size: 'real', face: bow.on }; gen++;
+    if (!bow.on && bow.move) { bow.move = null; backToLoop(); }               // 일어서기: 발은 그대로, 고개만 들어요
+    faceLabel();
+  };
   // 손가락 끌기·두 손가락 동작이 걸린 채로 남아 있지 않게
   function letGo(ar){
     ar.isTranslating = ar.isRotating = ar.isTwoHandInteraction = ar.wasTwoFingering = false; ar.firstRatio = 0;
@@ -955,7 +1018,25 @@
     else ar.goalScale = Math.max(k1 * .4, Math.min(k1 * 4, ar.goalScale));   // 두 손가락으로 키우고 줄이는 한계
     if (W8 || real || late || arN % 5 === 0) Floor.look(ar, cx, cy, cz);
     var floor = Floor.y();
-    if (bow.on && bow.go && !W8) { bow.w = ease(Math.min(1, (now - bow.t) / 1500)); bow.go.q = pv.quaternion; if (floor !== null) bow.go.at.y += (floor + bow.go.y - bow.go.at.y) * .12; }
+    var bdt = Math.min(.1, (now - bow.last) / 1000); bow.last = now;
+    if (!W8 && real && bow.want) {
+      bow.want = false; var gx1 = -m[8], gz1 = -m[10], gL = Math.hypot(gx1, gz1);
+      if (gL < .25) { gx1 = m[4] * (m[9] > 0 ? 1 : -1); gz1 = m[6] * (m[9] > 0 ? 1 : -1); gL = Math.hypot(gx1, gz1) || 1; }     // 거의 위·아래를 보고 있으면 폰 윗변 쪽
+      if (!(bow.go && bow.p > .2)) faceNow(ar, sc, cx, cz, gx1 / gL, gz1 / gL);                                              // 드는 중에 다시 누르면 그대로 다시 숙여요
+    }
+    if (!W8 && bow.go) {
+      if (!(bow.move && now - bow.move.t < bow.move.ms - 1100)) bow.p = Math.max(0, Math.min(1, bow.p + (bow.on ? bdt : -bdt) / 1.2));   // 멀리 옮길 때는 목이 머리 위로 지나간 다음에 숙여요
+      bow.w = ease(bow.p); bow.go.q = pv.quaternion;
+      if (floor !== null) bow.go.at.y += (floor + bow.go.y - bow.go.at.y) * .12;
+      var mo = bow.move;
+      if (mo) {
+        var mu = Math.min(1, (now - mo.t) / mo.ms), me = mu * mu * (3 - 2 * mu);
+        putAt(ar, sc, mo.x + (mo.X - mo.x) * me, ar.goalPosition.y, mo.z + (mo.Z - mo.z) * me, mo.psi + mo.dy * me, 1);
+        if (!cur.walk && ((mo.n === 0 && mu > .35) || (mo.n === 1 && mu > .85))) { mo.n++; thud(.9); }
+        if (mu >= 1) { bow.move = null; backToLoop(); }
+      }
+      if (!bow.on && bow.p <= 0) bow.go = null;
+    }
     if (!W8) {
       if (ar.initialHitSource) { ar.initialHitSource.cancel && ar.initialHitSource.cancel(); ar.initialHitSource = null; }
       if (real) {
@@ -1007,25 +1088,8 @@
       if (bow.on) {
         // 얼굴이 정면 d미터 앞에 오도록, 몸은 방 안에 들어오게 옆으로 세우고 발 자리를 거꾸로 구해요
         bowHook(sc);
-        var nr = cur.near, so = nr.o || 0, D = Math.min(nr.d, R + 1);
-        var V0 = pv.position.clone(), BB = bowBones(sc), t1 = sc.getTarget(), l1 = cur.stand[0] - t1.x, l2 = cur.stand[1] - t1.z, bestA = null;
-        pv.scale.set(1, 1, 1); pv.position.set(0, 0, 0);
-        if (!BB) bow.on = false;
-        else {
-          for (var An = 50; An <= 130; An += 10) {       // 발까지 방 안에 들어오는 가장 작은 각도 (얼굴은 늘 나를 비스듬히 봐요)
-            var ps = W8.base + (An - (cur.face || 0)) * Math.PI / 180, yw = Math.min(nr.t || 60, Math.max(0, An - nr.l)) * Math.PI / 180;
-            pv.quaternion.set(0, Math.sin(ps / 2), 0, Math.cos(ps / 2)); sc.updateMatrixWorld(true);
-            var q0 = pv.quaternion.clone(); bowDown(sc, 1, { q: q0, yaw: yw });
-            var hp = V0.clone().setFromMatrixPosition(BB.h.matrixWorld).lerp(V0.clone().setFromMatrixPosition(BB.m.matrixWorld), .45); unbend(sc);
-            var c1 = Math.cos(ps), s1 = Math.sin(ps), ft = [cx + dx * D - dz * so - hp.x + (l1 * c1 + l2 * s1), cz + dz * D + dx * so - hp.z + (-l1 * s1 + l2 * c1)];
-            var fd = (ft[0] - cx) * dx + (ft[1] - cz) * dz;
-            if (!bestA || fd < bestA.fd - .05) bestA = { fd: fd, A: An, ft: ft, q: q0, yaw: yw };
-            if (fd <= R - .9) break;
-          }
-          W8.turn = bestA.A; W8.foot = bestA.ft; q0 = bestA.q; yw = bestA.yaw;
-          var la = W8.base + nr.l * Math.PI / 180, dp = nr.dip * Math.PI / 180;
-          W8.go = { q: q0, yaw: yw, y: nr.y, at: V0.clone().set(cx + dx * D - dz * so, 0, cz + dz * D + dx * so), look: V0.clone().set(Math.sin(la) * Math.cos(dp), -Math.sin(dp), Math.cos(la) * Math.cos(dp)) };
-        }
+        var fs = faceSpot(sc, cx, cz, dx, dz, R, W8.base);
+        if (!fs) bow.on = false; else { W8.turn = fs.A; W8.foot = fs.ft; W8.go = fs.go; }
       }
       W8.t = 0; W8.last = now; W8.n = 0; W8.far = cur.walk ? cur.walk.far : 0;
       if (W8.quick) {                   // 다시 온 공룡은 1초 남짓만에
@@ -1063,7 +1127,7 @@
     if (W8.st === 'walk' ? off <= 0 : W8.t > 3.2) {
       sc.setShadowOffset(0); sc.setShadowIntensity(1); mv.__shadowRefresh = 6;
       seen[cur.id] = true;
-      if (bow.on) { bow.go = W8.go; bow.go.at.y = W8.fy + bow.go.y; bow.t = now; bow.w = 0; settled(); document.getElementById('sizeTip').textContent = '폰을 그대로 세워 들고 찍어 보세요'; return; }
+      if (bow.on) { bow.go = W8.go; bow.go.at.y = W8.fy + bow.go.y; bow.p = bow.w = 0; settled(); return; }
       settled();
       setTimeout(function(){ if (token === gen && isAR() && !W8) doRoar(); }, 500);
     }
