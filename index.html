@@ -682,7 +682,7 @@
   var W8 = null, arN = 0, arT0 = 0, reloads = 0, gen = 0, seen = {}, late = false;
   function now0(){ return performance.now(); }
   function place(quick, face){
-    gen++; arMode = { size: sizeMode, face: !!face && sizeMode === 'real' }; bow.on = !!face; bow.go = null; bow.w = bow.p = 0; bow.want = false; bow.move = null;
+    gen++; arMode = { size: sizeMode, face: !!face && sizeMode === 'real' }; bow.on = !!face; bow.go = null; bow.w = bow.p = 0; bow.want = false; bow.move = bow.mix = null; bow.off = 0;
     faceLabel();
     if (tween) { cancelAnimationFrame(tween); tween = null; }
     if (yaw) { yaw = 0; mv.orientation = '0deg 0deg 0deg'; }
@@ -703,7 +703,7 @@
   /* ── 얼굴 보기 ─────────────────
      진짜 크기에서 얼굴을 찍으려고 폰을 천장으로 들면 바닥이 안 보여 폰이 위치를 잃어요.
      그래서 공룡이 옆으로 걸어와 등과 목을 굽혀 얼굴을 눈앞으로 내려 줘요. 동작(숨쉬기·울음·물기)은 그 위에 그대로 얹혀요. */
-  var bow = { on:false, w:0, p:0, go:null, want:false, move:null, last:0, saved:[], bones:null, of:null };
+  var bow = { on:false, w:0, p:0, go:null, want:false, move:null, mix:null, off:0, gz:null, last:0, saved:[], bones:null, of:null };
   function bowBones(sc){
     if (bow.of === cur && bow.bones && bow.bones.h.parent) return bow.bones;
     var n = cur.near, M = {}; sc.traverse(function(o){ if (o.isBone) M[o.name] = o; });
@@ -717,6 +717,7 @@
     var fb = document.getElementById('arFace'); fb.classList.toggle('on', bow.on); fb.setAttribute('aria-pressed', bow.on);
     if (sizeMode === 'real') document.getElementById('sizeTip').textContent = bow.on ? '얼굴 보기를 한 번 더 누르면 일어서요' : '바닥을 톡 누르면 발이 그 자리로 와요';
   }
+  function faceDeg(){ return (cur.face || 0) + yaw; }        // 모델이 보는 쪽 + 돌리기 단추로 돌려 둔 만큼
   // 뼈 하나를 세상 기준 회전 R만큼 더 돌리기
   function twist(b, R){
     var P = R.clone(); b.parent.getWorldQuaternion(P);
@@ -725,7 +726,7 @@
   function bowDown(sc, w, go){       // go: { q: 받침 방향, yaw: 나를 보도록 목을 트는 각도, at: 얼굴이 올 자리, look: 주둥이가 볼 쪽 }
     var B = bowBones(sc), n = cur.near; if (!B) return false;
     var all = B.b.concat([B.h]); bow.saved = all.map(function(b){ return [b, b.quaternion.clone()]; });
-    var V = sc.position.clone().set(0, 0, 0), Q = B.h.quaternion.clone(), up = go.up || V.clone().set(0, 1, 0), f = (cur.face || 0) * Math.PI / 180, k = B.b.length;
+    var V = sc.position.clone().set(0, 0, 0), Q = B.h.quaternion.clone(), up = go.up || V.clone().set(0, 1, 0), f = faceDeg() * Math.PI / 180, k = B.b.length;
     var fw = V.clone().set(Math.sin(f), 0, Math.cos(f)).applyQuaternion(go.q);
     for (var i = 0; i < k; i++) {
       var y = -go.yaw * w * (i + 1) / k, ax = up.clone().cross(fw.clone().applyQuaternion(Q.clone().setFromAxisAngle(up, y))).normalize();
@@ -760,15 +761,15 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
   }
   function faceGo(sc, q, yaw, x, z, base, side){      // side: 몸이 오른쪽(+1)을 보는지 왼쪽(-1)을 보는지
     var n = cur.near, la = base + side * n.l * Math.PI / 180, dp = n.dip * Math.PI / 180, V = sc.position.clone();
-    return { q: q, yaw: yaw, y: n.y, at: V.clone().set(x, 0, z), look: V.clone().set(Math.sin(la) * Math.cos(dp), -Math.sin(dp), Math.cos(la) * Math.cos(dp)) };
+    return { q: q, yaw: yaw, y: n.y, side: side, at: V.clone().set(x, 0, z), look: V.clone().set(Math.sin(la) * Math.cos(dp), -Math.sin(dp), Math.cos(la) * Math.cos(dp)) };
   }
   // 얼굴이 정면 d미터 앞에 오도록, 몸은 방 안에 들어오게 옆으로 세우고 발 자리를 거꾸로 구해요
   function faceSpot(sc, cx, cz, dx, dz, R, base){
     var n = cur.near, so = n.o || 0, D = Math.min(n.d, R + 1), t = sc.getTarget(), l1 = cur.stand[0] - t.x, l2 = cur.stand[1] - t.z, best = null, X = cx + dx * D - dz * so, Z = cz + dz * D + dx * so;
     for (var A = 50; A <= 130; A += 10) {             // 발까지 방 안에 들어오는 가장 작은 각도 (얼굴은 늘 나를 비스듬히 봐요)
-      var psi = base + (A - (cur.face || 0)) * Math.PI / 180, yaw = Math.min(60, Math.max(0, A - n.l)) * Math.PI / 180, h = facePos(sc, psi, yaw); if (!h) return null;
-      var c = Math.cos(psi), s = Math.sin(psi), px = X - h.x, pz = Z - h.z, ft = [px + (l1 * c + l2 * s), pz + (-l1 * s + l2 * c)], fd = (ft[0] - cx) * dx + (ft[1] - cz) * dz;
-      if (!best || fd < best.fd - .05) best = { fd: fd, A: A, ft: ft, psi: psi, x: px, z: pz, go: faceGo(sc, h.q, yaw, X, Z, base, 1) };
+      var psi = base + (A - faceDeg()) * Math.PI / 180, bnd = Math.min(60, Math.max(0, A - n.l)) * Math.PI / 180, h = facePos(sc, psi, bnd); if (!h) return null;
+      var pt = psi + yaw * Math.PI / 180, c = Math.cos(pt), s = Math.sin(pt), px = X - h.x, pz = Z - h.z, ft = [px + (l1 * c + l2 * s), pz + (-l1 * s + l2 * c)], fd = (ft[0] - cx) * dx + (ft[1] - cz) * dz;
+      if (!best || fd < best.fd - .05) best = { fd: fd, A: A, ft: ft, psi: psi, x: px, z: pz, go: faceGo(sc, h.q, bnd, X, Z, base, 1) };
       if (fd <= R - .9) break;
     }
     return best;
@@ -776,14 +777,14 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
   // 지금 선 자리에서 발은 그대로 두고 고개만 돌려도 얼굴이 화면에 들어오는지
   function faceHere(sc, x, z, psi, cx, cz, dx, dz, base){
     // 목이 자연스럽게 돌아가는 만큼(85도)만. 더 꺾어야 하면 몸을 옮겨요
-    var turn = Math.atan2(Math.sin(psi + (cur.face || 0) * Math.PI / 180 - base), Math.cos(psi + (cur.face || 0) * Math.PI / 180 - base));
+    var turn = Math.atan2(Math.sin(psi + faceDeg() * Math.PI / 180 - base), Math.cos(psi + faceDeg() * Math.PI / 180 - base));
     if (Math.abs(turn) > (85 + cur.near.l) * Math.PI / 180) return null;
-    var n = cur.near, best = null, side = Math.sin(psi + (cur.face || 0) * Math.PI / 180 - base) >= 0 ? 1 : -1;
+    var n = cur.near, best = null, side = Math.sin(psi + faceDeg() * Math.PI / 180 - base) >= 0 ? 1 : -1;
     for (var a = -8; a <= 80; a += 8) {              // 나를 향하는 쪽으로만 (반대로 꺾으면 얼굴이 제 몸에 가려요)
-      var yaw = side * a * Math.PI / 180, h = facePos(sc, psi, yaw); if (!h) return null;
+      var bnd = side * a * Math.PI / 180, h = facePos(sc, psi, bnd); if (!h) return null;
       var u = x + h.x - cx, v = z + h.z - cz, f = u * dx + v * dz, L = Math.max(n.d * .88, Math.min(n.d * 1.5, f)), so = (n.o || 0) * L / n.d, X = cx + dx * L - dz * so, Z = cz + dz * L + dx * so;
       var e = Math.hypot(x + h.x - X, z + h.z - Z);
-      if (!best || e < best.e) best = { e: e, go: faceGo(sc, h.q, yaw, X, Z, base, side) };
+      if (!best || e < best.e) best = { e: e, go: faceGo(sc, h.q, bnd, X, Z, base, side) };
     }
     return best && best.e < n.d * .1 ? best : null;
   }
@@ -793,7 +794,12 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
     bowHook(sc); unbend(sc); if (!bowBones(sc)) { bow.on = false; return; }
     var hit = faceHere(sc, x, z, psi, cx, cz, dx, dz, base), to = hit ? null : faceSpot(sc, cx, cz, dx, dz, Floor.room(cx, cz, dx, dz), base);
     putAt(ar, sc, x, y, z, psi, 1); sc.updateMatrixWorld(true);
-    bow.go = hit ? hit.go : to.go; bow.go.at.y = y + bow.go.y; bow.p = 0; bow.move = null;
+    var old = bow.go && bow.p > .15 ? bow.go : null; bow.go = hit ? hit.go : to.go; bow.go.at.y = y + bow.go.y; bow.move = null; bow.mix = null;
+    if (!old) bow.p = 0;
+    else {
+      bow.mix = { t: now0(), ms: to ? Math.min(2300, 1000 + 170 * Math.hypot(to.x - x, to.z - z)) : 900, at0: old.at.clone(), look0: old.look.clone(), yaw0: old.yaw, at1: bow.go.at.clone(), yaw1: bow.go.yaw };
+      bow.go.at.copy(old.at); bow.go.look.copy(old.look); bow.go.yaw = old.yaw;
+    }
     if (to) {
       var dy = to.psi - psi; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       bow.move = { t: now0(), x: x, z: z, psi: psi, X: to.x, Z: to.z, dy: dy, n: 0, ms: Math.min(2300, 1000 + 170 * Math.hypot(to.x - x, to.z - z)) };
@@ -801,13 +807,13 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
     }
   }
   // 얼굴 보기를 한 장면씩 진행. 폰이 위치를 잃은 동안(__lost)에도 똑같이 불러요
-  function bowTick(ar, sc, p, fwd, top, floor, now){
+  function bowTick(ar, sc, p, fwd, top, floor, now, lost){
     var pv = sc.scenePivot, dt = Math.min(.3, (now - bow.last) / 1000); bow.last = now;
     if (bow.want) {
       bow.want = false; var gx = fwd[0], gz = fwd[2], L = Math.hypot(gx, gz);
       if (L < .25) { var sg = fwd[1] < 0 ? 1 : -1; gx = top[0] * sg; gz = top[2] * sg; L = Math.hypot(gx, gz) || 1; }     // 거의 위·아래를 보고 있으면 폰 윗변 쪽
-      if (!(bow.go && bow.p > .2)) faceNow(ar, sc, p[0], p[2], gx / L, gz / L);                                              // 드는 중에 다시 누르면 그대로 다시 숙여요
-      if (bow.on && fwd[1] > .3) toast('얼굴이 눈높이로 내려와요.<br>폰을 천천히 내려 보세요!');                                 // 천장 쪽을 올려다보며 눌렀을 때
+      faceNow(ar, sc, p[0], p[2], gx / L, gz / L); bow.off = 0;
+      if (bow.on && bow.p < .5 && fwd[1] > .3) toast('얼굴이 눈높이로 내려와요.<br>폰을 천천히 내려 보세요!');                                 // 천장 쪽을 올려다보며 눌렀을 때
     }
     if (!bow.go) return;
     if (!(bow.move && now - bow.move.t < bow.move.ms - 1100)) bow.p = Math.max(0, Math.min(1, bow.p + (bow.on ? dt : -dt) / 1.2));   // 멀리 옮길 때는 목이 머리 위로 지나간 다음에 숙여요
@@ -820,7 +826,27 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
       if (!cur.walk && ((mo.n === 0 && mu > .35) || (mo.n === 1 && mu > .85))) { mo.n++; thud(.9); }
       if (mu >= 1) { bow.move = null; backToLoop(); }
     }
-    if (!bow.on && bow.p <= 0) bow.go = null;
+    if (!bow.on && bow.p <= 0) { bow.go = null; return; }
+    var g = bow.go, X = bow.mix;
+    if (X) {
+      var xu = Math.min(1, (now - X.t) / X.ms), xe = xu * xu * (3 - 2 * xu);
+      g.at.x = X.at0.x + (X.at1.x - X.at0.x) * xe; g.at.z = X.at0.z + (X.at1.z - X.at0.z) * xe; g.yaw = X.yaw0 + (X.yaw1 - X.yaw0) * xe;
+      if (xu >= 1) bow.mix = null;
+    }
+    // 눈 맞추기: 내가 움직이면 얼굴도 계속 나를 따라 봐요
+    var n = cur.near, ux = p[0] - g.at.x, uz = p[2] - g.at.z, ud = Math.hypot(ux, uz) || 1, base = Math.atan2(ux, uz);
+    var la = base + g.side * n.l * Math.PI / 180, dp = (n.dip - Math.max(-35, Math.min(35, Math.atan2(p[1] - g.at.y, ud) * 57.3 * .8))) * Math.PI / 180;
+    var goal = g.look.clone().set(Math.sin(la) * Math.cos(dp), -Math.sin(dp), Math.cos(la) * Math.cos(dp));
+    g.look.lerp(goal, Math.min(1, dt * 4)).normalize();
+    // 얼굴이 화면에서 벗어난 채 잠깐 머물거나, 목이 안 돌아가는 쪽으로 가면 → 새 자리에서 다시 마주 봐요
+    if (!bow.on || lost || bow.move || bow.mix || bow.p < 1 || Math.abs(fwd[1]) > .7) { bow.off = 0; return; }
+    var body = ar.goalYaw + faceDeg() * Math.PI / 180, tn = Math.abs(Math.atan2(Math.sin(body - base), Math.cos(body - base))) * 57.3;
+    var fl = Math.hypot(fwd[0], fwd[2]) || 1, hx = fwd[0] / fl, hz = fwd[2] / fl, see = Math.acos(Math.max(-1, Math.min(1, -(ux * hx + uz * hz) / ud))) * 57.3;
+    var still = bow.gz && bow.gz[0] * hx + bow.gz[1] * hz > .985; if (!still) bow.gz = [hx, hz];                                // 폰을 휙휙 돌리는 중에는 기다려요
+    var hv = 17; try { hv = Math.atan(1 / sc.getCamera().projectionMatrix.elements[0]) * 57.3; } catch(e){}                      // 화면 가로 절반의 각도
+    var bad = see > Math.max(15, Math.min(40, hv + 1)) || tn > 88 + n.l || ud > n.d * 2 || ud < n.d * .45;
+    bow.off = bad && still ? bow.off + dt : 0;
+    if (bow.off > .9) { bow.off = 0; bow.want = true; }
   }
   // 위치를 잃은 동안에는 세상을 통째로 돌려 그리므로(__lost), 얼굴이 갈 자리와 볼 쪽도 같이 돌려요
   function goNow(sc){
@@ -958,7 +984,7 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
     if (gyro && gyro0) { var S0 = turnS(), q0 = qmul(qmul(qmul(qmul(camQ0.q, qinv(S0)), qinv(gyro0)), gyro), S0); qL.set(q0[0], q0[1], q0[2], q0[3]); }
     if (!W8 && sizeMode === 'real') {
       var fw = sc.position.clone().set(0, 0, -1).applyQuaternion(qL), tp = sc.position.clone().set(0, 1, 0).applyQuaternion(qL);
-      bowTick(ar, sc, camQ0.p, [fw.x, fw.y, fw.z], [tp.x, tp.y, tp.z], Floor.y(), now);
+      bowTick(ar, sc, camQ0.p, [fw.x, fw.y, fw.z], [tp.x, tp.y, tp.z], Floor.y(), now, true);
     }
     if (gyro && gyro0) {
       // 지금 카메라 방향 = (마지막 방향)·S⁻¹·(그때 센서)⁻¹·(지금 센서)·S → 카메라 대신 세상을 거꾸로 돌려요
