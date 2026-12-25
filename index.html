@@ -714,8 +714,8 @@
     bow.of = cur; bow.bones = B; return B;
   }
   function faceLabel(){
-    var fb = document.getElementById('arFace'); fb.classList.toggle('on', bow.on); fb.querySelector('span').textContent = bow.on ? '일어서기' : '얼굴 보기';
-    if (sizeMode === 'real') document.getElementById('sizeTip').textContent = bow.on ? '폰을 그대로 세워 들고 찍어 보세요' : '바닥을 톡 누르면 발이 그 자리로 와요';
+    var fb = document.getElementById('arFace'); fb.classList.toggle('on', bow.on); fb.setAttribute('aria-pressed', bow.on);
+    if (sizeMode === 'real') document.getElementById('sizeTip').textContent = bow.on ? '얼굴 보기를 한 번 더 누르면 일어서요' : '바닥을 톡 누르면 발이 그 자리로 와요';
   }
   // 뼈 하나를 세상 기준 회전 R만큼 더 돌리기
   function twist(b, R){
@@ -725,7 +725,7 @@
   function bowDown(sc, w, go){       // go: { q: 받침 방향, yaw: 나를 보도록 목을 트는 각도, at: 얼굴이 올 자리, look: 주둥이가 볼 쪽 }
     var B = bowBones(sc), n = cur.near; if (!B) return false;
     var all = B.b.concat([B.h]); bow.saved = all.map(function(b){ return [b, b.quaternion.clone()]; });
-    var V = sc.position.clone().set(0, 0, 0), Q = B.h.quaternion.clone(), up = V.clone().set(0, 1, 0), f = (cur.face || 0) * Math.PI / 180, k = B.b.length;
+    var V = sc.position.clone().set(0, 0, 0), Q = B.h.quaternion.clone(), up = go.up || V.clone().set(0, 1, 0), f = (cur.face || 0) * Math.PI / 180, k = B.b.length;
     var fw = V.clone().set(Math.sin(f), 0, Math.cos(f)).applyQuaternion(go.q);
     for (var i = 0; i < k; i++) {
       var y = -go.yaw * w * (i + 1) / k, ax = up.clone().cross(fw.clone().applyQuaternion(Q.clone().setFromAxisAngle(up, y))).normalize();
@@ -800,9 +800,36 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
       if (cur.walk) { mv.animationCrossfadeDuration = 160; mv.animationName = cur.walk.clip; mv.play(); }
     }
   }
+  // 얼굴 보기를 한 장면씩 진행. 폰이 위치를 잃은 동안(__lost)에도 똑같이 불러요
+  function bowTick(ar, sc, p, fwd, top, floor, now){
+    var pv = sc.scenePivot, dt = Math.min(.3, (now - bow.last) / 1000); bow.last = now;
+    if (bow.want) {
+      bow.want = false; var gx = fwd[0], gz = fwd[2], L = Math.hypot(gx, gz);
+      if (L < .25) { var sg = fwd[1] < 0 ? 1 : -1; gx = top[0] * sg; gz = top[2] * sg; L = Math.hypot(gx, gz) || 1; }     // 거의 위·아래를 보고 있으면 폰 윗변 쪽
+      if (!(bow.go && bow.p > .2)) faceNow(ar, sc, p[0], p[2], gx / L, gz / L);                                              // 드는 중에 다시 누르면 그대로 다시 숙여요
+      if (bow.on && fwd[1] > .3) toast('얼굴이 눈높이로 내려와요.<br>폰을 천천히 내려 보세요!');                                 // 천장 쪽을 올려다보며 눌렀을 때
+    }
+    if (!bow.go) return;
+    if (!(bow.move && now - bow.move.t < bow.move.ms - 1100)) bow.p = Math.max(0, Math.min(1, bow.p + (bow.on ? dt : -dt) / 1.2));   // 멀리 옮길 때는 목이 머리 위로 지나간 다음에 숙여요
+    bow.w = ease(bow.p); bow.go.q = pv.quaternion;
+    if (floor !== null) bow.go.at.y += (floor + bow.go.y - bow.go.at.y) * .12;
+    var mo = bow.move;
+    if (mo) {
+      var mu = Math.min(1, (now - mo.t) / mo.ms), me = mu * mu * (3 - 2 * mu);
+      putAt(ar, sc, mo.x + (mo.X - mo.x) * me, ar.goalPosition.y, mo.z + (mo.Z - mo.z) * me, mo.psi + mo.dy * me, 1);
+      if (!cur.walk && ((mo.n === 0 && mu > .35) || (mo.n === 1 && mu > .85))) { mo.n++; thud(.9); }
+      if (mu >= 1) { bow.move = null; backToLoop(); }
+    }
+    if (!bow.on && bow.p <= 0) bow.go = null;
+  }
+  // 위치를 잃은 동안에는 세상을 통째로 돌려 그리므로(__lost), 얼굴이 갈 자리와 볼 쪽도 같이 돌려요
+  function goNow(sc){
+    var g = bow.go, q = sc.quaternion; if (Math.abs(q.w) > .999999 && sc.position.lengthSq() < 1e-9) return g;
+    return { q: g.q.clone().premultiply(q), yaw: g.yaw, y: g.y, at: g.at.clone().applyQuaternion(q).add(sc.position), look: g.look.clone().applyQuaternion(q), up: g.at.clone().set(0, 1, 0).applyQuaternion(q) };
+  }
   function bowHook(sc){
     if (sc.__bow) return; sc.__bow = true;
-    sc.onBeforeRender = function(){ if (bow.go && bow.w > 0 && isAR() && shown === cur && !bow.saved.length) bowDown(sc, bow.w, bow.go); };
+    sc.onBeforeRender = function(){ if (bow.go && bow.w > 0 && isAR() && shown === cur && !bow.saved.length) bowDown(sc, bow.w, goNow(sc)); };
     sc.onAfterRender = function(){ unbend(sc); };
   }
   document.getElementById('arFace').onclick = function(){
@@ -925,8 +952,14 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
   mv.__lost = function(ar, sc){
     if (!arReady || !camQ0 || shown !== cur) return false;
     var now = now0(); if (!lostT) { lostT = now; lostSaid = false; }
-    if (!lostSaid && now - lostT > 1500) { lostSaid = true; toast('여기는 폰이 위치를 찾기 어려워요.<br>바닥이나 물건을 잠깐 비춰 주세요.' + (sizeMode === 'real' && !bow.on ? '<br>얼굴은 <b>얼굴 보기</b>로 찍으면 쉬워요.' : '')); }
+    if (!lostSaid && !bow.want && now - lostT > 1500 && !(bow.on && bow.p < 1)) { lostSaid = true; toast('여기는 폰이 위치를 찾기 어려워요.<br>바닥이나 물건을 잠깐 비춰 주세요.' + (sizeMode === 'real' && !bow.on ? '<br>얼굴은 <b>얼굴 보기</b>로 찍으면 쉬워요.' : '')); }
     letGo(ar); beat();
+    var qL = sc.quaternion.clone().set(camQ0.q[0], camQ0.q[1], camQ0.q[2], camQ0.q[3]);
+    if (gyro && gyro0) { var S0 = turnS(), q0 = qmul(qmul(qmul(qmul(camQ0.q, qinv(S0)), qinv(gyro0)), gyro), S0); qL.set(q0[0], q0[1], q0[2], q0[3]); }
+    if (!W8 && sizeMode === 'real') {
+      var fw = sc.position.clone().set(0, 0, -1).applyQuaternion(qL), tp = sc.position.clone().set(0, 1, 0).applyQuaternion(qL);
+      bowTick(ar, sc, camQ0.p, [fw.x, fw.y, fw.z], [tp.x, tp.y, tp.z], Floor.y(), now);
+    }
     if (gyro && gyro0) {
       // 지금 카메라 방향 = (마지막 방향)·S⁻¹·(그때 센서)⁻¹·(지금 센서)·S → 카메라 대신 세상을 거꾸로 돌려요
       var S = turnS(), q = qmul(qmul(qmul(qmul(camQ0.q, qinv(S)), qinv(gyro0)), gyro), S), R = qmul(camQ0.q, qinv(q)), p = camQ0.p, v = sc.position.clone().set(p[0], p[1], p[2]);
@@ -1080,7 +1113,6 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
     else ar.goalScale = Math.max(k1 * .4, Math.min(k1 * 4, ar.goalScale));   // 두 손가락으로 키우고 줄이는 한계
     if (W8 || real || late || arN % 5 === 0) Floor.look(ar, cx, cy, cz);
     var floor = Floor.y();
-    var bdt = Math.min(.1, (now - bow.last) / 1000); bow.last = now;
     if (bow.on || W8 || !real) { spotUsed = null; if (bow.on || W8) slide = null; }
     if (spotUsed && !slide && now - spotUsed.t < 9000 && arN % 15 === 0) {
       var U = spotUsed.from, R9 = Floor.room(U[0], U[1], U[2], U[3]);
@@ -1094,24 +1126,7 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
       putAt(ar, sc, slide.x + (slide.X - slide.x) * e9, ar.goalPosition.y, slide.z + (slide.Z - slide.z) * e9, slide.a + slide.d * e9, 1);
       if (s9 >= 1) { slide = null; thud(.8); }
     }
-    if (!W8 && real && bow.want) {
-      bow.want = false; var gx1 = -m[8], gz1 = -m[10], gL = Math.hypot(gx1, gz1);
-      if (gL < .25) { gx1 = m[4] * (m[9] > 0 ? 1 : -1); gz1 = m[6] * (m[9] > 0 ? 1 : -1); gL = Math.hypot(gx1, gz1) || 1; }     // 거의 위·아래를 보고 있으면 폰 윗변 쪽
-      if (!(bow.go && bow.p > .2)) faceNow(ar, sc, cx, cz, gx1 / gL, gz1 / gL);                                              // 드는 중에 다시 누르면 그대로 다시 숙여요
-    }
-    if (!W8 && bow.go) {
-      if (!(bow.move && now - bow.move.t < bow.move.ms - 1100)) bow.p = Math.max(0, Math.min(1, bow.p + (bow.on ? bdt : -bdt) / 1.2));   // 멀리 옮길 때는 목이 머리 위로 지나간 다음에 숙여요
-      bow.w = ease(bow.p); bow.go.q = pv.quaternion;
-      if (floor !== null) bow.go.at.y += (floor + bow.go.y - bow.go.at.y) * .12;
-      var mo = bow.move;
-      if (mo) {
-        var mu = Math.min(1, (now - mo.t) / mo.ms), me = mu * mu * (3 - 2 * mu);
-        putAt(ar, sc, mo.x + (mo.X - mo.x) * me, ar.goalPosition.y, mo.z + (mo.Z - mo.z) * me, mo.psi + mo.dy * me, 1);
-        if (!cur.walk && ((mo.n === 0 && mu > .35) || (mo.n === 1 && mu > .85))) { mo.n++; thud(.9); }
-        if (mu >= 1) { bow.move = null; backToLoop(); }
-      }
-      if (!bow.on && bow.p <= 0) bow.go = null;
-    }
+    if (!W8 && real) bowTick(ar, sc, [cx, cy, cz], [-m[8], -m[9], -m[10]], [m[4], m[5], m[6]], floor, now);
     if (!W8) {
       if (ar.initialHitSource) { ar.initialHitSource.cancel && ar.initialHitSource.cancel(); ar.initialHitSource = null; }
       if (real) {
