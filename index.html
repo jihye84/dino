@@ -41,7 +41,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script type="module" src="vendor/model-viewer.min.js?v=9"></script>
+<script type="module" src="vendor/model-viewer.min.js?v=10"></script>
 <script src="vendor/qrcode.js"></script>
 <style>
   :root{
@@ -378,40 +378,41 @@
   // beats: 동작마다 소리·진동이 날 순간(초) — step 발 닿기, tail 꼬리가 가장 빠를 때, snap 입 닫기, butt 박치기, rip 풀 뜯기, chew 턱을 다물 때. per가 있으면 그 간격으로 되풀이
   // edge: at·turn대로 섰을 때 가장 먼 발끝까지의 거리(m). 방이 그보다 좁으면 room대로 서요 — turn 몸 돌리기(도), side 옆으로(m, +오른쪽), back 서는 점에서 가장 먼 발끝까지(m)
   // near(얼굴 보기): b 굽히는 등뼈·목뼈(몸통→머리), h 머리뼈, m 주둥이 뼈, y 얼굴 높이(m), d 나와의 거리(m), p 모두 합쳐 굽히는 각도, dip 주둥이가 처지는 각도, l 정면에서 비스듬히 보는 각도, o 옆으로(m)
+  // tight: 방이 r미터보다 좁을 때, min: 서는 점이 나와 이보다 가까워지지 않게, ff: 바닥을 톡 누르면 그 점에 오는 앞발(모델 좌표), tapTurn: 그때 몸 돌리기(네발 공룡은 가까운 앞발이 먼 앞발을 가려요)
   // moves: 동작 버튼(최대 4개) — once: 한 번만 하고 원래 동작으로, pingpong: 앞뒤로 오가며 반복
   var DINOS = [
     {id:'TRex', near:{b:['bn_Spine15_5','bn_Spine26_6','bn_Neck7_7','bn_Neck18_8','bn_Neck29_9'], h:'bn_Head10_10', m:'bn_Tongue314_14', y:1.2, d:3.7, p:58, dip:4, l:20, o:-.2},
       name:'티라노사우루스', short:'티라노', fact:'고기를 먹어요 · 몸길이 약 12m', real:12, desk:0.40, voice:'trex',
-      stand:[0,.25], edge:5.2, room:{turn:70, side:-.85, back:1.37}, at:4, turn:50, heavy:.75, head:[0,4.0,4.6], hl:2.2, bone:'bn_Head10_10', off:[18.28,94.25,0], foot:[.9,0,.25], box:[-1.56,1.55,4.71,-6.34,5.66], tall:4.7, walk:{clip:'run', ts:.5, v:10, far:16, drop:.12},
+      stand:[0,.25], edge:5.2, room:{turn:70, side:-.72, back:1.37}, tight:{r:2.35, turn:30, side:-1.4, back:1.1}, min:.85, ff:[1,.2], at:4, turn:50, heavy:.75, head:[0,4.0,4.6], hl:2.2, bone:'bn_Head10_10', off:[18.28,94.25,0], foot:[.9,0,.25], box:[-1.56,1.55,4.71,-6.34,5.66], tall:4.7, walk:{clip:'run', ts:.5, v:10, far:16, drop:.12},
       beats:{'run':{per:1.333, step:[.12,.81]}, 'attack_tail':{tail:[1.2,2.4]}, 'bite_short':{growl:[.08,1.58], glen:[.95,.6], snap:[.94,1.53]}},
       moves:[{k:'idle',label:'가만히',clip:'idle'},{k:'run',label:'달리기',clip:'run'},{k:'bite',label:'물기',clip:'bite_short',once:true},{k:'tail',label:'꼬리 치기',clip:'attack_tail',once:true}],
       roar:{clip:'roar_short', once:true, delay:0.45}},
     {id:'Triceratops', near:{b:['Bone002_03','Bone003_04'], h:'Bone004_05', m:'Bone005_end_028', y:1.4, d:3.5, p:18, dip:45, l:26, o:-.25},
       name:'트리케라톱스', short:'트리케라', ver:'?v=3', fact:'풀을 먹어요 · 몸길이 약 9m', real:9, desk:0.34, voice:'trice',
-      stand:[0,1.2], edge:6.4, room:{turn:95, side:-.7, back:1.13}, at:4, turn:40, heavy:.75, head:[0,2.35,2.8], hl:2.2, foot:[.9,0,1.25], box:[-1.24,1.25,3.89,-4.11,4.57], tall:3.9,
+      stand:[0,1.2], edge:6.4, room:{turn:95, side:-.5, back:1.13}, min:1.3, ff:[-.82,1.28], tapTurn:90, at:4, turn:40, heavy:.75, head:[0,2.35,2.8], hl:2.2, foot:[.9,0,1.25], box:[-1.24,1.25,3.89,-4.11,4.57], tall:3.9,
       beats:{'Armature|eating':{rip:[1.62,2.5], chew:[3.2,3.92,4.64,5.36,6.08]}},
       moves:[{k:'idle',label:'가만히',clip:'Armature|idle'},{k:'eat',label:'풀 먹기',clip:'Armature|eating',once:true}],
       roar:{clip:'Armature|bite', once:true, delay:0.3}},
     {id:'Stegosaurus', near:{b:['Neck1_00','Neck2_06','Neck3_07','Neck4_08'], h:'Head_09', m:'Tongue3_end_045', y:1.35, d:1.9, p:30, dip:10, l:32},
       name:'스테고사우루스', short:'스테고', fact:'풀을 먹어요 · 몸길이 약 9m', real:9, desk:0.34, voice:'stego',
-      stand:[0,.15], edge:5.3, room:{turn:95, side:-.3, back:.83}, at:3.4, turn:50, heavy:.6, head:[0,2.4,1.9], hl:1.1, foot:[.6,0,.15], box:[-1.06,1.59,4.74,-6.26,2.68], tall:4.7, walk:{clip:'Walk', ts:.7, v:1.9, far:8},
+      stand:[0,.15], edge:5.3, room:{turn:95, side:-.3, back:.83}, min:1.2, ff:[-.62,.29], tapTurn:90, at:3.4, turn:50, heavy:.6, head:[0,2.4,1.9], hl:1.1, foot:[.6,0,.15], box:[-1.06,1.59,4.74,-6.26,2.68], tall:4.7, walk:{clip:'Walk', ts:.7, v:1.9, far:8},
       beats:{'Walk':{per:1.208, step:[.59,1.14]}, 'Run':{per:.833, step:[.1,.62]}, 'TailWhip':{tail:[.79]}},
       moves:[{k:'idle',label:'가만히',clip:'IdleA'},{k:'walk',label:'걷기',clip:'Walk'},{k:'run',label:'달리기',clip:'Run'},{k:'tail',label:'꼬리 치기',clip:'TailWhip',once:true}],
       roar:{clip:'Roar', once:true, delay:0.3}},
     {id:'Velociraptor', near:{b:['Neck_1_06','Neck_2_07','Neck_3_08'], h:'Head_09', m:'Jaw_2_end_016', y:.88, d:1.25, p:-10, dip:0, l:30},
       name:'벨로키랍토르', short:'랍토르', fact:'고기를 먹어요 · 몸길이 약 2m', real:2, desk:0.24, voice:'raptor',
-      stand:[0,0], edge:2.2, room:{turn:35, side:0, back:.3}, at:1.9, turn:35, heavy:1, head:[0,.88,.62], hl:.34, foot:[.2,0,-.07], box:[-.27,.31,.96,-1.06,.8], tall:.96, walk:{clip:'Walk', ts:1, v:1.25, far:6},
+      stand:[0,0], edge:2.2, room:{turn:35, side:0, back:.3}, min:1.2, ff:[0,.1], at:1.9, turn:35, heavy:1, head:[0,.88,.62], hl:.34, foot:[.2,0,-.07], box:[-.27,.31,.96,-1.06,.8], tall:.96, walk:{clip:'Walk', ts:1, v:1.25, far:6},
       beats:{'Walk':{per:1.29, step:[.48,1.15]}, 'Sprint':{per:1, step:[.38,.88]}, 'Bite_01':{growl:[.12,1.14], glen:[1,.75], snap:[1.08]}},
       moves:[{k:'idle',label:'가만히',clip:'Idle_02'},{k:'walk',label:'걷기',clip:'Walk'},{k:'run',label:'달리기',clip:'Sprint'},{k:'bite',label:'물기',clip:'Bite_01',once:true}],
       roar:{clip:'Roar_01', once:true, delay:0.25}},
     {id:'Brachiosaurus', near:{b:['Bip001_Neck_31_32','Bip001_Neck1_16_17','Bip001_Neck2_15_16','Bip001_Neck3_14_15','Bip001_Neck4_13_14','Bip001_Neck5_12_13','Bip001_Neck6_11_12','Bip001_Neck7_10_11','Bip001_Neck8_9_10','Bip001_Neck9_8_9'], h:'Bip001_Head_7_8', m:'Bone023_0_1', y:1.35, d:2.9, p:72, dip:22, l:48, o:-.3},
       name:'브라키오사우루스', short:'브라키오', ver:'?v=2', fact:'풀을 먹어요 · 몸길이 약 22m', real:22, desk:0.50, voice:'apato',
-      stand:[1.8,0], edge:7.8, room:{turn:90, side:-2.9, back:1.39}, at:6, turn:70, heavy:.6, face:-90, head:[-9.3,6.5,-1.7], hl:4.2, bone:'Bip001_Head_7_8', foot:[.1,0,.95], box:[-9.91,13.55,5.12,-4.15,1.56], tall:5.1,
+      stand:[1.8,0], edge:7.8, room:{turn:90, side:-2.9, back:1.39}, tight:{r:2.5, turn:80, side:-2.2, back:1.4}, min:.7, ff:[-.14,1.1], at:6, turn:70, heavy:.6, face:-90, head:[-9.3,6.5,-1.7], hl:4.2, bone:'Bip001_Head_7_8', foot:[.1,0,.95], box:[-9.91,13.55,5.12,-4.15,1.56], tall:5.1,
       moves:[{k:'idle',label:'가만히',clip:'idle',pingpong:true}],
       roar:null},
     {id:'Pachycephalosaurus', near:{b:['Spine3_05','Neck1_06','Neck2_07','Neck3_08'], h:'Head_09', m:'TopJaw_end_085', y:1.35, d:2.1, p:30, dip:28, l:26},
       name:'파키케팔로사우루스', short:'파키', ver:'?v=2', fact:'박치기를 잘해요 · 몸길이 약 4.5m', real:4.5, desk:0.30, voice:'pachy',
-      stand:[0,-.2], edge:2.9, room:{turn:40, side:-.5, back:.3}, at:2.6, turn:35, heavy:.85, head:[0,2.15,1.3], hl:.8, foot:[.3,0,-.25], box:[-1.31,.62,2.52,-2.48,1.7], tall:2.5, walk:{clip:'Walk', ts:.85, v:1.05, far:5},
+      stand:[0,-.2], edge:2.9, room:{turn:40, side:-.5, back:.3}, min:1.4, ff:[.4,-.05], at:2.6, turn:35, heavy:.85, head:[0,2.15,1.3], hl:.8, foot:[.3,0,-.25], box:[-1.31,.62,2.52,-2.48,1.7], tall:2.5, walk:{clip:'Walk', ts:.85, v:1.05, far:5},
       beats:{'Walk':{per:1.62, step:[.79,1.54]}, 'Run':{per:1.21, step:[.4,1.0]}, 'Headbutt':{step:[.6], butt:[1.25]}},
       moves:[{k:'idle',label:'가만히',clip:'IdleA'},{k:'walk',label:'걷기',clip:'Walk'},{k:'run',label:'달리기',clip:'Run'},{k:'head',label:'박치기',clip:'Headbutt',once:true}],
       roar:{clip:'Roar', once:true, delay:0.3}}
@@ -450,7 +451,7 @@
     mv.arScale = real ? 'fixed' : 'auto';   // 진짜 크기는 두 손가락으로도 바뀌지 않아요
     mv.shadowSoftness = isAR() ? .3 : .7;    // AR에서는 발밑 그림자를 또렷하게
     if (!W8 || W8.st !== 'walk') mv.timeScale = isAR() && !real ? 1 : cur.heavy;
-    document.getElementById('sizeTip').textContent = real ? '발밑부터 머리까지 천천히 올려다보세요' : '세우고 싶은 바닥·책상을 톡 누르면 그리로 가요';
+    document.getElementById('sizeTip').textContent = real ? '바닥을 톡 누르면 발이 그 자리로 와요' : '세우고 싶은 바닥·책상을 톡 누르면 그리로 가요';
   }
 
   var scene = null;
@@ -714,7 +715,7 @@
   }
   function faceLabel(){
     var fb = document.getElementById('arFace'); fb.classList.toggle('on', bow.on); fb.querySelector('span').textContent = bow.on ? '일어서기' : '얼굴 보기';
-    if (sizeMode === 'real') document.getElementById('sizeTip').textContent = bow.on ? '폰을 그대로 세워 들고 찍어 보세요' : '발밑부터 머리까지 천천히 올려다보세요';
+    if (sizeMode === 'real') document.getElementById('sizeTip').textContent = bow.on ? '폰을 그대로 세워 들고 찍어 보세요' : '바닥을 톡 누르면 발이 그 자리로 와요';
   }
   // 뼈 하나를 세상 기준 회전 R만큼 더 돌리기
   function twist(b, R){
@@ -816,6 +817,24 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
     ar.isTranslating = ar.isRotating = ar.isTwoHandInteraction = ar.wasTwoFingering = false; ar.firstRatio = 0;
     if (ar.placementBox) { ar.placementBox.show = false; ar.placementBox.offsetHeight = 0; }
   }
+  // 앞이 R미터까지 트였을 때 어디에, 어느 쪽을 보고 설지
+  function stance(R){
+    if (R >= cur.edge) return { turn: cur.turn, side: 0, dep: cur.at };
+    var p = cur.tight && R < cur.tight.r ? cur.tight : cur.room;
+    return { turn: p.turn, side: p.side, dep: Math.max(cur.min, Math.min(cur.at, R - p.back)) };
+  }
+  // 화면에 보이는 앞발(ff)을 (x, z)에 디디려면 서는 점이 어디여야 하는지
+  function standFor(x, z, psi){
+    var a = cur.ff[0] - cur.stand[0], b = cur.ff[1] - cur.stand[1], c = Math.cos(psi), s = Math.sin(psi);
+    return [x - (a * c + b * s), z - (-a * s + b * c)];
+  }
+  // 서는 점 → 받침 자리
+  function pivotAt(foot, psi){
+    var t = scene.getTarget(), a = cur.stand[0] - t.x, b = cur.stand[1] - t.z, c = Math.cos(psi), s = Math.sin(psi);
+    return [foot[0] - (a * c + b * s), foot[1] - (-a * s + b * c)];
+  }
+  // 다 온 뒤에 앞을 막는 것이 더 가까이 있다는 걸 알게 되면, 한 걸음 옮겨 눈앞 바닥에 다시 서요
+  var spotUsed = null, slide = null;
   function putAt(ar, sc, x, y, z, psi, k){
     var pv = sc.scenePivot;
     ar.goalYaw = psi; pv.quaternion.set(0, Math.sin(psi / 2), 0, Math.cos(psi / 2));
@@ -876,11 +895,17 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
     if (!lastAr || !scene) return;
     late = false; if (lastAr.placementBox) lastAr.placementBox.offsetHeight = 0; scene.setShadowOffset(0);
     if (bow.on) { if (spotNow && !W8) lastAr.goalPosition.copy(spotNow); return; }                       // 얼굴 보기에서는 자리를 지켜요
-    if (W8) { if (W8.foot) W8.foot = [lastAr.goalPosition.x, lastAr.goalPosition.z]; return; }   // 걸어오는 중에 누르면 그리로 걸어와요
+    if (W8) { if (W8.foot) { W8.foot = standFor(lastAr.goalPosition.x, lastAr.goalPosition.z, W8.base + (W8.turn - (cur.face || 0)) * Math.PI / 180); W8.from = null; } return; }   // 걸어오는 중에 누르면 그리로 걸어와요
     if (sizeMode !== 'real') return;      // 진짜 크기에서는 몸 한가운데가 아니라 발이 누른 곳에 오게
     if (Floor.y() !== null && Math.abs(lastAr.goalPosition.y - Floor.y()) > .3) { if (spotNow) lastAr.goalPosition.copy(spotNow); doRoar(); return; }   // 가구 위나 벽이면 옮기지 않아요
-    var g = lastAr.goalPosition, a = lastAr.goalYaw + yaw * Math.PI / 180, t = scene.getTarget(), x = cur.stand[0] - t.x, z = cur.stand[1] - t.z;
-    g.x -= x * Math.cos(a) + z * Math.sin(a); g.z -= -x * Math.sin(a) + z * Math.cos(a);
+    // 화면에 보이는 앞발이 누른 점에 딱 오고, 나머지 발도 그보다 멀어지지 않게 몸을 틀어요
+    var g = lastAr.goalPosition, tx = g.x - camQ0.p[0], tz = g.z - camQ0.p[2], f = Math.hypot(tx, tz) || 1;
+    var psi = Math.atan2(-tx, -tz) + ((cur.tapTurn || stance(f + .4).turn) - (cur.face || 0)) * Math.PI / 180, sp = standFor(g.x, g.z, psi);
+    var near = cur.min - ((sp[0] - camQ0.p[0]) * tx + (sp[1] - camQ0.p[2]) * tz) / f;      // 너무 가까운 곳을 누르면 몸속에 들어가지 않을 만큼만 뒤로
+    if (near > 0) { sp[0] += tx / f * near; sp[1] += tz / f * near; }
+    var q = pivotAt(sp, psi);
+    var dy = psi - yaw * Math.PI / 180 - lastAr.goalYaw; lastAr.goalYaw += Math.atan2(Math.sin(dy), Math.cos(dy));
+    g.x = q[0]; g.z = q[1]; spotUsed = null; slide = null;
   });
   // 진짜 크기에서 바닥이 아닌 곳(공룡 얼굴·몸통 쪽)을 톡 누르면 울어요
   mv.addEventListener('ar-tap-none', function(){ if (isAR() && sizeMode === 'real' && !W8) doRoar(); });
@@ -938,8 +963,8 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
      책상처럼 높은 면이 먼저 잡혀도, 더 낮은 진짜 바닥이 보이면 그리로 내려가요. */
   var Floor = (function(){
     var DOWN = [1, 5, 9, 13, 18, 25, 38];           // 화면 한가운데서 아래로 몇 도씩 내려다보는 일곱 갈래
-    var src = [], asking = false, bins = {}, y = null, far = [], wall = [], flat = [];
-    function reset(){ src.forEach(function(h){ try { h.cancel(); } catch (e) {} }); src = []; asking = false; bins = {}; y = null; far = []; wall = []; flat = []; }
+    var src = [], asking = false, bins = {}, y = null, far = [], wall = [], flat = [], pts = [], deep = [], psrc = [], fr = 0;
+    function reset(){ src.forEach(function(h){ try { h.cancel(); } catch (e) {} }); src = []; asking = false; bins = {}; y = null; far = []; wall = []; flat = []; pts = []; deep = []; psrc.forEach(function(h){ try { h.cancel(); } catch (e) {} }); psrc = []; }
     function ask(ar){
       var se = ar.currentSession; if (!se || !se.requestHitTestSource) return;
       asking = true;
@@ -948,6 +973,14 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
           var a = d * Math.PI / 180;
           se.requestHitTestSource({ space: sp, offsetRay: new XRRay(new DOMPoint(0, 0, 0), { x: 0, y: -Math.sin(a), z: -Math.cos(a) }) })
             .then(function(h){ if (ar.currentSession === se) src.push(h); else h.cancel(); }).catch(function(){});
+        });
+        // 물건 표면의 점: 책장·벽·상자처럼 앞을 막는 것까지의 거리를 재요 [아래로 몇 도, 옆으로 몇 도]
+        [[-5, 0], [1, 0], [7, 0], [13, 0], [4, 7], [4, -7]].forEach(function(q){
+          var a = q[0] * Math.PI / 180, b = q[1] * Math.PI / 180;
+          try {
+            se.requestHitTestSource({ space: sp, entityTypes: ['point'], offsetRay: new XRRay(new DOMPoint(0, 0, 0), { x: Math.sin(b) * Math.cos(a), y: -Math.sin(a), z: -Math.cos(b) * Math.cos(a) }) })
+              .then(function(h){ if (ar.currentSession === se) psrc.push(h); else h.cancel(); }).catch(function(){});
+          } catch (e) {}
         });
       }).catch(function(){});
     }
@@ -973,6 +1006,32 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
       var low = null;
       Object.keys(bins).forEach(function(k){ var b = bins[k]; if (b.n >= 8 && (low === null || b.y < low)) low = b.y; });
       if (low !== null) y = low;
+      if (y === null || ++fr % 4) return;
+      psrc.forEach(function(one){
+        var hs; try { hs = ar.frame.getHitTestResults(one); } catch (e) { return; }
+        var p = hs.length && hs[0].getPose(ref); if (!p) return;
+        var m = p.transform.matrix; if (m[13] - y > .2) { pts.push([m[12], m[14]]); if (pts.length > 240) pts.splice(0, 80); }     // 바닥보다 확실히 높은 점 = 앞을 막는 물건
+      });
+      try { depth(ar.frame, ref); } catch (e) {}
+    }
+    // 깊이 카메라: 화면을 아래에서 위로 훑으며, 바닥이 끝나고 물건이 시작되는 곳까지의 거리를 재요
+    function depth(frame, ref){
+      if (!frame.getDepthInformation) return;
+      var vp = frame.getViewerPose(ref), vw = vp && vp.views[0], d = vw && frame.getDepthInformation(vw); if (!d) return;
+      var P = vw.projectionMatrix, M = vw.transform.matrix, lim = [], fx = -M[8], fz = -M[10], fl = Math.hypot(fx, fz); if (fl < .3) return; fx /= fl; fz /= fl;
+      for (var i = 0; i < 7; i++) {
+        var sx = .2 + i * .1, hit = null, seen = 0, top = 0;
+        for (var sy = .96; sy > .2; sy -= .03) {
+          var z = d.getDepthInMeters(sx, sy); if (!(z > .25 && z < 12)) continue;
+          var X = (2 * sx - 1 + P[8]) / P[0] * z, Y = (1 - 2 * sy + P[9]) / P[5] * z, wx = M[0] * X + M[4] * Y - M[8] * z + M[12], wy = M[1] * X + M[5] * Y - M[9] * z + M[13], wz = M[2] * X + M[6] * Y - M[10] * z + M[14];
+          var f = (wx - M[12]) * fx + (wz - M[14]) * fz, h = wy - y;
+          if (h < .12 + .03 * z) { seen++; top = Math.max(top, f); } else if (h > .2 + .03 * z) { hit = f; break; }
+        }
+        if (hit !== null) lim.push(hit); else if (seen > 3) lim.push(Math.max(top, 1));
+      }
+      if (lim.length < 4) return;
+      lim.sort(function(p, q){ return p - q; });
+      deep.push([fx, fz, lim[lim.length >> 1]]); if (deep.length > 60) deep.splice(0, 20);
     }
     // (cx,cz)에서 (dx,dz) 쪽으로 바닥이 어디까지 보이는지(m) — 벽이 잡히면 벽 앞까지. 모르면 보통 방만큼
     function room(cx, cz, dx, dz){
@@ -980,10 +1039,13 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
         var a = []; list.forEach(function(q){ var u = q[0] - cx, v = q[1] - cz, f = u * dx + v * dz; if (ok(q) && f > .8 && Math.abs(u * dz - v * dx) < f * .5) a.push(f); });
         return a.sort(function(p, q){ return p - q; });
       }
-      var f = pick(far, function(q){ return y !== null && Math.abs(q[2] - y) < .12; }), w = pick(wall, function(){ return true; });
-      var R = f.length >= 8 ? Math.max(2.7, f[f.length - 8]) : 2.7;
+      // 바닥 면은 책장 뒤나 옆 복도까지 이어져 있을 수 있어서, 바닥만 보고 넓다고 믿지 않아요. 모르면 좁다고 봐요.
+      var R = 2.4, D = deep.filter(function(q){ return q[0] * dx + q[1] * dz > .9; }).slice(-20).map(function(q){ return q[2]; }).sort(function(p, q){ return p - q; });
+      var p = pick(pts, function(){ return true; }), w = pick(wall, function(){ return true; });
+      if (D.length >= 3) R = D[D.length >> 1] - .15;
+      else if (p.length >= 8) R = p[Math.floor(p.length * .3)] - .2;
       if (w.length >= 6) R = Math.min(R, w[w.length >> 1] - .1);
-      return Math.max(2.5, R);
+      return Math.max(1.9, Math.min(9, R));
     }
     // 책상 크기로 놓을 곳: 지금 보이는 면 가운데 책상처럼 높은 면을 먼저, 그 안에서는 70cm 앞에 가장 가까운 곳
     function spot(){
@@ -1019,6 +1081,19 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
     if (W8 || real || late || arN % 5 === 0) Floor.look(ar, cx, cy, cz);
     var floor = Floor.y();
     var bdt = Math.min(.1, (now - bow.last) / 1000); bow.last = now;
+    if (bow.on || W8 || !real) { spotUsed = null; if (bow.on || W8) slide = null; }
+    if (spotUsed && !slide && now - spotUsed.t < 9000 && arN % 15 === 0) {
+      var U = spotUsed.from, R9 = Floor.room(U[0], U[1], U[2], U[3]);
+      if (R9 < spotUsed.R - .25) {
+        var n9 = stance(R9), p9 = spotUsed.base + (n9.turn - (cur.face || 0)) * Math.PI / 180, q9 = pivotAt([U[0] + U[2] * n9.dep - U[3] * n9.side, U[1] + U[3] * n9.dep + U[2] * n9.side], p9), d9 = p9 - ar.goalYaw;
+        slide = { t: now, x: pv.position.x, z: pv.position.z, a: ar.goalYaw, X: q9[0], Z: q9[1], d: Math.atan2(Math.sin(d9), Math.cos(d9)) }; spotUsed.R = R9;
+      }
+    }
+    if (slide) {
+      var s9 = Math.min(1, (now - slide.t) / 900), e9 = s9 * s9 * (3 - 2 * s9);
+      putAt(ar, sc, slide.x + (slide.X - slide.x) * e9, ar.goalPosition.y, slide.z + (slide.Z - slide.z) * e9, slide.a + slide.d * e9, 1);
+      if (s9 >= 1) { slide = null; thud(.8); }
+    }
     if (!W8 && real && bow.want) {
       bow.want = false; var gx1 = -m[8], gz1 = -m[10], gL = Math.hypot(gx1, gz1);
       if (gL < .25) { gx1 = m[4] * (m[9] > 0 ? 1 : -1); gz1 = m[6] * (m[9] > 0 ? 1 : -1); gL = Math.hypot(gx1, gz1) || 1; }     // 거의 위·아래를 보고 있으면 폰 윗변 쪽
@@ -1081,9 +1156,9 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
       W8.fy = floor !== null ? floor : cy - 1.3;
       // 발을 디딜 곳: 벽 너머에 서면 발이 벽 위에 뜬 것처럼 보여요 → 모든 발이 눈앞 바닥을 딛게
       dx /= L; dz /= L;
-      var R = Floor.room(cx, cz, dx, dz), fit = R < cur.edge, dep = fit ? Math.min(cur.at, R - cur.room.back) : cur.at, sd = fit ? cur.room.side : 0;
-      W8.turn = fit ? cur.room.turn : cur.turn;
-      W8.foot = [cx + dx * dep - dz * sd, cz + dz * dep + dx * sd];
+      var R = Floor.room(cx, cz, dx, dz), sn = stance(R);
+      W8.turn = sn.turn; W8.from = [cx, cz, dx, dz];
+      W8.foot = [cx + dx * sn.dep - dz * sn.side, cz + dz * sn.dep + dx * sn.side];
       W8.base = Math.atan2(-dx, -dz);                              // 나를 바라보는 방향
       if (bow.on) {
         // 얼굴이 정면 d미터 앞에 오도록, 몸은 방 안에 들어오게 옆으로 세우고 발 자리를 거꾸로 구해요
@@ -1105,6 +1180,13 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
     if (floor !== null) W8.fy += (floor - W8.fy) * .12;
     var dt = Math.min(.1, (now - W8.last) / 1000); W8.last = now; W8.t += dt;
     var off = 0;
+    // 걸어오는 동안에도 앞이 얼마나 트였는지 계속 다시 재서 설 자리를 고쳐요
+    if (W8.from && !bow.on) {
+      var F0 = W8.from, n0 = stance(Floor.room(F0[0], F0[1], F0[2], F0[3])), k0 = Math.min(1, dt * 3);
+      W8.turn += (n0.turn - W8.turn) * k0;
+      W8.foot[0] += (F0[0] + F0[2] * n0.dep - F0[3] * n0.side - W8.foot[0]) * k0;
+      W8.foot[1] += (F0[1] + F0[3] * n0.dep + F0[2] * n0.side - W8.foot[1]) * k0;
+    }
     if (W8.st === 'walk') {
       var w = cur.walk, sp = w.v * w.ts;
       off = Math.max(0, W8.far - sp * W8.t);
@@ -1126,7 +1208,7 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
     putAt(ar, sc, x, y, z, psi, 1);
     if (W8.st === 'walk' ? off <= 0 : W8.t > 3.2) {
       sc.setShadowOffset(0); sc.setShadowIntensity(1); mv.__shadowRefresh = 6;
-      seen[cur.id] = true;
+      seen[cur.id] = true; slide = null; spotUsed = W8.from && !bow.on ? { from: W8.from, base: W8.base, R: Floor.room(W8.from[0], W8.from[1], W8.from[2], W8.from[3]), t: now } : null;
       if (bow.on) { bow.go = W8.go; bow.go.at.y = W8.fy + bow.go.y; bow.p = bow.w = 0; settled(); return; }
       settled();
       setTimeout(function(){ if (token === gen && isAR() && !W8) doRoar(); }, 500);
@@ -1473,6 +1555,7 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
     } else {
       var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#bcdccb'); gr.addColorStop(1, '#f4fbf6');
       g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      try { if (/InvalidState|no image|no camera/.test(d.camErr || '')) localStorage.setItem('dinoNoDepth', '1'); } catch (e) {}     // 깊이 감지와 카메라를 함께 못 쓰는 폰이면 다음부터 깊이 감지 없이
       toast('이 휴대폰은 AR 사진에<br>카메라 화면을 담지 못해서<br>공룡만 찍혔어요.<br><small style="font-weight:400;opacity:.7;word-break:break-all;white-space:normal">' + String(d.camErr || '').replace(/[<>&]/g, '').slice(0, 60) + '</small>');
     }
     g.drawImage(rgbaCanvas(d.fg, W, H, false, true), 0, 0);
