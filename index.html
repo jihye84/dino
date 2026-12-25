@@ -647,7 +647,7 @@
     document.getElementById('arLabel').textContent = can ? 'AR로 보기' : (isMobile ? 'AR 안 됨' : '휴대폰으로 보기');
   }
   document.getElementById('arBtn').onclick = function(){
-    Roar.unlock();
+    Roar.unlock(); resume = null;
     if (mv.canActivateAR) {
       sizeMode = 'real';        // 처음부터 진짜 크기로, 저 멀리서 걸어와요
       applyScale();
@@ -676,10 +676,12 @@
      진짜 크기 — find: 바닥 찾는 중(숨김) → walk: 걸어오기 / boom: 발소리만 다가오다 나타나기 → 끝(W8 = null)
      책상 크기 — desk: 놓을 면을 찾는 중(숨김) → 끝
      도중에 또 누르면 하던 일을 통째로 버리고 새로 시작하니, 마지막에 누른 것만 남아요. */
+  // 저장하거나 보내면 휴대폰이 AR을 꺼 버려요 → 사진 창에서 돌아갈 때 AR을 다시 켜고 하던 모습(크기·얼굴 보기)으로 이어 가요
+  var arMode = null, resume = null, shotAR = false;
   var W8 = null, arN = 0, arT0 = 0, reloads = 0, gen = 0, seen = {}, late = false;
   function now0(){ return performance.now(); }
   function place(quick, face){
-    gen++; bow.on = !!face; bow.go = null; bow.w = 0;
+    gen++; arMode = { size: sizeMode, face: !!face && sizeMode === 'real' }; bow.on = !!face; bow.go = null; bow.w = 0;
     var fb = document.getElementById('arFace'); fb.classList.toggle('on', bow.on); fb.querySelector('span').textContent = bow.on ? '일어서기' : '얼굴 보기';
     if (sizeMode === 'real') document.getElementById('sizeTip').textContent = bow.on ? '얼굴이 눈앞으로 내려와요' : '발밑부터 머리까지 천천히 올려다보세요';
     if (tween) { cancelAnimationFrame(tween); tween = null; }
@@ -849,7 +851,8 @@
   mv.addEventListener('ar-status', function(e){
     if (e.detail.status === 'session-started') { gyro = gyro0 = camQ0 = null; lostT = 0; window.addEventListener('deviceorientation', onGyro); }
     if (e.detail.status === 'not-presenting') { window.removeEventListener('deviceorientation', onGyro); if (scene) mv.__lostEnd(scene); }
-    if (e.detail.status === 'session-started') { arReady = false; arN = 0; arT0 = 0; seen = {}; Floor.reset(); place(false); }
+    if (e.detail.status === 'session-started') { arReady = false; arN = 0; arT0 = 0; seen = {}; Floor.reset();
+      if (resume) { sizeMode = resume.size; applyScale(); place(true, resume.face); resume = null; } else place(false); }
     if (e.detail.status === 'not-presenting') { arReady = false; gen++; late = false; lastAr = null; Roar.hush(); settled(); applyScale(); }
   });
   // AR을 거치면 model-viewer가 공룡 크기를 엉뚱하게 재서 그림자와 구도가 어긋나요 → 미리 재 둔 값으로 바로잡기
@@ -1081,6 +1084,8 @@
     if (e.detail.status === 'not-presenting' && sizeMode === 'real') { sizeMode = 'desk'; applyScale(); }
     // AR을 끝내면 공룡을 새로 불러와요: 그대로 쓰면 크기 계산이 어긋나 공룡이 작아지거나 안 보여요 (한 번 받은 것이라 금방이에요)
     if (e.detail.status === 'not-presenting') setTimeout(function(){ if (!isAR()) mv.src = 'models/' + cur.file + '.glb' + (cur.ver || '') + '#' + (++reloads); }, 80);
+    if (e.detail.status === 'not-presenting' && shotAR && !DM && document.getElementById('shotPop').classList.contains('open')) document.getElementById('shotBackLabel').textContent = 'AR 다시 켜기';
+    if (e.detail.status === 'failed') resume = null;
     if (e.detail.status === 'failed') toast('AR을 시작하지 못했어요.<br>밝은 곳에서 다시 해 보세요.');
   });
 
@@ -1366,6 +1371,7 @@
         var share = document.getElementById('shotShare');
         share.hidden = !(file && navigator.canShare && navigator.canShare({ files:[file] }));
         share.onclick = function(){ navigator.share({ files:[file] }).catch(function(){}); };
+        shotAR = isAR(); document.getElementById('shotSave').textContent = '저장하기';
         document.getElementById('shotBackLabel').textContent = DM ? '다시 찍기' : isAR() ? 'AR로 돌아가기' : '카메라로 돌아가기';
         document.getElementById('shotPop').classList.add('open'); document.body.classList.add('shot');
       }, 'image/jpeg', .92);
@@ -1409,7 +1415,12 @@
     showShot(c);
   });
   function closeShot(){ document.getElementById('shotPop').classList.remove('open'); document.body.classList.remove('shot'); }
-  document.getElementById('shotAgain').onclick = closeShot;
+  document.getElementById('shotAgain').onclick = function(){
+    closeShot();
+    if (!shotAR || isAR() || !mv.canActivateAR) return;
+    resume = arMode; Roar.unlock(); sizeMode = 'real'; applyScale(); mv.activateAR();
+  };
+  document.getElementById('shotSave').addEventListener('click', function(){ var b = this; setTimeout(function(){ b.textContent = '저장했어요'; }, 300); });
   document.getElementById('shotClose').onclick = closeShot;
 
   /* ── 다모아(jihye84/damoa)에서 왔을 때: 찍은 사진을 선생님께 바로 보내기 ──
