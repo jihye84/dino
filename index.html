@@ -530,7 +530,7 @@
     if (document.body.classList.contains('photo')) pose();
     else { fixBox(); mv.updateComplete.then(function(){ if (!document.body.classList.contains('photo')) frame(); }); }
     shown = cur; loadTry = 0;
-    if (isAR()) place(!!seen[cur.id]);
+    if (isAR()) place(!!seen[cur.id], bow.on);              // 얼굴 보기를 켜 두었으면 바꾼 공룡도 얼굴부터
     updateArButton();
   });
 
@@ -632,7 +632,7 @@
       if (b.dataset.size === sizeMode) return;          // 이미 그 크기면 그대로 (연달아 눌러도 처음부터 다시 하지 않아요)
       sizeMode = b.dataset.size;
       applyScale();
-      if (isAR()) place(!!seen[cur.id]);                // 한 번 걸어온 공룡은 다음부터 짧게 나타나요
+      if (isAR()) place(!!seen[cur.id], bow.on);              // 얼굴 보기를 켜 두었으면 바꾼 공룡도 얼굴부터                // 한 번 걸어온 공룡은 다음부터 짧게 나타나요
       remember('크기 바꿈(' + sizeMode + ') 뒤 멈췄다면 이 기록이 보여요'); clearTimeout(forgetT); forgetT = setTimeout(function(){ try { localStorage.removeItem('dinoLastError'); } catch (e) {} }, 8000);
     };
   });
@@ -705,7 +705,10 @@
      그래서 공룡이 옆으로 걸어와 등과 목을 굽혀 얼굴을 눈앞으로 내려 줘요. 동작(숨쉬기·울음·물기)은 그 위에 그대로 얹혀요. */
   var bow = { on:false, w:0, p:0, go:null, want:false, move:null, mix:null, off:0, gz:null, last:0, saved:[], bones:null, of:null };
   function bowBones(sc){
-    if (bow.of === cur && bow.bones && bow.bones.h.parent) return bow.bones;
+    // 공룡을 바꿨다 돌아오면 모델이 새로 만들어져요. 기억해 둔 뼈가 지금 무대 위의 것인지 꼭 확인해요
+    var on = bow.bones && bow.bones.h; while (on && on !== sc) on = on.parent;
+    if (bow.of === cur && on) return bow.bones;
+    bow.bones = bow.of = null;
     var n = cur.near, M = {}; sc.traverse(function(o){ if (o.isBone) M[o.name] = o; });
     var B = { b: n.b.map(function(x){ return M[x]; }), h: M[n.h], m: M[n.m] };
     if (!B.h || !B.m || B.b.some(function(x){ return !x; })) return null;
