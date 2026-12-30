@@ -523,14 +523,29 @@
     mv.src = 'models/' + d.file + '.glb' + (d.ver || '');
     applyScale();
     closePicker();
+    Roar.purr(bigness());                                    // 모습이 보일 때까지 작게 그르르르
+  }
+  // 다른 공룡 파일도 하나씩 미리 받아 둬요 (데이터를 아끼는 중이거나 휴대폰 데이터일 때는 고를 때만)
+  var early = false;
+  function fetchAhead(){
+    var c = navigator.connection || {}; if (early || c.saveData || c.type === 'cellular') return; early = true;
+    var q = DINOS.filter(function(d){ return d !== cur; });
+    (function next(){
+      var d = q.shift(); if (!d) return;
+      if (d === cur || seen[d.id]) return next();
+      fetch('models/' + d.file + '.glb' + (d.ver || ''), { priority: 'low' }).then(function(r){ return r.blob(); }).then(next, function(){ setTimeout(next, 3000); });
+    })();
   }
   mv.addEventListener('load', function(){
+    setTimeout(fetchAhead, 1500);
     var lm = loopMove(); mv.animationName = lm.clip; playLoop(lm);
     applyScale();
     if (document.body.classList.contains('photo')) pose();
     else { fixBox(); mv.updateComplete.then(function(){ if (!document.body.classList.contains('photo')) frame(); }); }
-    shown = cur; loadTry = 0;
-    if (isAR() && !(W8 && W8.st === 'stay')) place(!!seen[cur.id], bow.on);              // 얼굴 보기를 켜 두었으면 바꾼 공룡도 얼굴부터
+    var swap = shown && shown !== cur; shown = cur; loadTry = 0;
+    if (!isAR()) Roar.purrEnd();
+    if (isAR() && !(W8 && W8.st === 'stay')) place(swap || !!seen[cur.id], bow.on);      // 바꾼 공룡은 오래 안 기다리게 가까이에서 나타나요.
+                 // 얼굴 보기를 켜 두었으면 바꾼 공룡도 얼굴부터
     updateArButton();
   });
 
@@ -540,7 +555,7 @@
     if (!e.detail || e.detail.type !== 'loadfailure') return;
     var d = cur;
     if (loadTry++ < 1) { setTimeout(function(){ if (cur === d) mv.src = 'models/' + d.file + '.glb?r=' + Date.now(); }, 700); return; }
-    loadTry = 0; toast('공룡을 불러오지 못했어요.<br>인터넷 연결을 확인해 주세요.');
+    Roar.purrEnd(); loadTry = 0; toast('공룡을 불러오지 못했어요.<br>인터넷 연결을 확인해 주세요.');
     if (shown && shown !== d) choose(shown);
   });
 
@@ -708,6 +723,7 @@
     if (lastAr) lastAr.__tap = null;
   }
   function settled(){          // 자리를 다 잡았어요
+    Roar.purrEnd();
     W8 = null; cameT = now0(); document.getElementById('replaceBtn').classList.remove('on');
     var s = getScene(); if (s) s.scenePivot.visible = true;
     mv.timeScale = isAR() && sizeMode === 'desk' ? 1 : cur.heavy;
@@ -1307,12 +1323,12 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
     if (W8.st === 'walk') {
       var w = cur.walk, sp = w.v * w.ts;
       off = Math.max(0, W8.far - sp * W8.t);
-      pv.visible = true;
+      pv.visible = true; Roar.purrEnd();
       W8.near = 1 - off / w.far;   // 발소리는 아래 beat()가 동작에 맞춰 내요
     } else {
       var k = Math.floor(W8.t / .95);
       while (W8.n <= k && W8.n < 4) { thud((W8.n + 1) / 4); W8.n++; }
-      pv.visible = W8.t > 3.1;
+      pv.visible = W8.t > 3.1; if (pv.visible) Roar.purrEnd();
     }
     // 나를 보고 똑바로 오다가, 마지막 몇 걸음에서 몸을 비스듬히 틀어요 (머리가 내 머리 위로 넘어가지 않게)
     var A = W8.turn * Math.PI / 180, bend = Math.min(7, cur.walk ? W8.far * .6 : 1);
@@ -1896,14 +1912,14 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
     }
     // 그르르르… 목구멍을 긁는 소리 — 물기 직전까지 차오르고, 문 뒤에 잦아들어요. 클수록 낮고 느리게 긁혀요
     // now: 부르기에 대답할 때 — 누르자마자 커졌다가 멀리서 잦아들어요
-    function growl(vol, big, len, now){
+    function growl(vol, big, len, now, out, at){
       unlock(); if (!ctx) return;
-      var t = ctx.currentTime + .005, e = ctx.createGain(), g = e.gain, pk = vol * .8;
+      var t = ctx.currentTime + .005 + (at || 0), e = ctx.createGain(), g = e.gain, pk = vol * .8;
       g.setValueAtTime(.0001, t);
       if (now) { g.exponentialRampToValueAtTime(pk, t + .07); g.linearRampToValueAtTime(pk * .75, t + len * .55); }
       else { g.exponentialRampToValueAtTime(pk * .45, t + len * .2); g.exponentialRampToValueAtTime(pk, t + len * .7); }
       g.exponentialRampToValueAtTime(.0008, t + len);
-      e.connect(voice);
+      e.connect(out || voice);
       // 성대가 고르지 않게 끊기며 떠는 모양: 한 번 떨 때마다 간격과 세기가 달라요
       var rat = ctx.createGain(); rat.gain.setValueAtTime(.08, t); rat.connect(e);
       for (var x = 0, per = 1 / (40 - 17 * big); x < len; ) {
@@ -1919,6 +1935,23 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
       o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.25, t + len * .7); o.frequency.linearRampToValueAtTime(f * .85, t + len);
       o.connect(og); og.connect(sh); o.start(t); o.stop(t + len);
       var ng = ctx.createGain(); ng.gain.value = .55; ng.connect(sh); grain(t, len, 'bandpass', 700, .6, ng);
+    }
+    // 기다리는 동안 이어지는 작은 그르르르. 공룡을 불러오느라 폰이 잠깐 바빠도 안 끊기게 몇 초씩 미리 걸어 둬요
+    var pur = null;
+    function purr(big){
+      purrEnd(); unlock(); if (!ctx) return;
+      var p = pur = { g: ctx.createGain(), t0: ctx.currentTime, end: 0, tm: 0 }, len = 1.15 + .45 * big;
+      p.g.connect(master);
+      (function more(){
+        var gone = ctx.currentTime - p.t0;
+        while (p.end < gone + 5 && p.end < 25) { growl(.62 + .1 * Math.random(), big, len * (.92 + .16 * Math.random()), p.end === 0, p.g, Math.max(0, p.end - gone)); p.end += len * (p.end === 0 ? .5 : .66); }
+        if (p.end < 25) p.tm = setTimeout(more, 1000);
+      })();
+    }
+    function purrEnd(){
+      if (!pur) return;
+      var p = pur, t = ctx.currentTime; pur = null; clearTimeout(p.tm);
+      p.g.gain.setValueAtTime(1, t); p.g.gain.linearRampToValueAtTime(0, t + .35); setTimeout(function(){ p.g.disconnect(); }, 600);
     }
     // 딱! 이빨이 맞부딪히는 소리
     function snap(vol, big){
@@ -1969,7 +2002,7 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
       grain(t, .32, 'bandpass', 500, .9, e).linearRampToValueAtTime(1100, t + .28);
       fibers(t, .28, 32, 500, 1700, 1.2, out);
     }
-    return {play:play, hush:hush, unlock:unlock, thud:thud, whoosh:whoosh, snap:snap, growl:growl, butt:butt, chew:chew, rip:rip, voices:V, ctx:function(){ return ctx; }};
+    return {play:play, hush:hush, unlock:unlock, thud:thud, whoosh:whoosh, snap:snap, growl:growl, purr: purr, purrEnd: purrEnd, butt:butt, chew:chew, rip:rip, voices:V, ctx:function(){ return ctx; }};
   })();
   window.Roar = Roar; // 확인용
 })();
