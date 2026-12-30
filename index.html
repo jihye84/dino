@@ -669,8 +669,12 @@
   }
   setTimeout(updateArButton, 1500);
 
+  var callT = -1e4, cameT = -1e4;
   document.getElementById('replaceBtn').onclick = function(){
-    if (isAR() && !(W8 && now0() - W8.t0 < 700)) place(false);
+    // 연타 막기: 쉬지 않고 두드리면 한 번 부른 것으로만 쳐요. 오는 중이거나 막 도착했을 때 눌러도 처음부터 다시 오지 않아요
+    var t = now0(), mash = t - callT < 1000; callT = t;
+    if (!isAR() || mash || W8 && t - W8.t0 < 15000 || t - cameT < 1500) return;
+    place(false); this.classList.add('on');               // 오는 동안만 초록불
   };
 
   /* ── 자리 잡기: 크기를 바꾸거나 공룡을 바꾸거나 부를 때 모두 이 길 하나로만 가요 ────────
@@ -682,6 +686,7 @@
   var W8 = null, arN = 0, arT0 = 0, reloads = 0, gen = 0, seen = {}, late = false;
   function now0(){ return performance.now(); }
   function place(quick, face){
+    document.getElementById('replaceBtn').classList.remove('on');
     gen++; arMode = { size: sizeMode, face: !!face && sizeMode === 'real' }; bow.on = !!face; bow.go = null; bow.w = bow.p = 0; bow.want = false; bow.move = bow.mix = null; bow.off = 0;
     faceLabel();
     if (tween) { cancelAnimationFrame(tween); tween = null; }
@@ -695,7 +700,7 @@
     if (lastAr) lastAr.__tap = null;
   }
   function settled(){          // 자리를 다 잡았어요
-    W8 = null;
+    W8 = null; cameT = now0(); document.getElementById('replaceBtn').classList.remove('on');
     var s = getScene(); if (s) s.scenePivot.visible = true;
     mv.timeScale = isAR() && sizeMode === 'desk' ? 1 : cur.heavy;
     backToLoop();
