@@ -675,6 +675,8 @@
     var t = now0(), mash = t - callT < 1000; callT = t;
     if (!isAR() || mash || W8 && t - W8.t0 < 15000 || t - cameT < 1500) return;
     place(false); this.classList.add('on');               // 오는 동안만 초록불
+    var b = bigness(), v = sizeMode === 'real' ? 1.2 + .3 * b : 1;
+    Roar.growl(v, b, 1 + .5 * b, true); buzz([18, 30, 16, 32, 14, 34, 12, 36, 10]);      // 그르르르… 듣고 오고 있다는 대답
   };
 
   /* ── 자리 잡기: 크기를 바꾸거나 공룡을 바꾸거나 부를 때 모두 이 길 하나로만 가요 ────────
@@ -1827,10 +1829,14 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
       var f2 = grain(t, len, 'lowpass', 200, .7, out); f2.linearRampToValueAtTime(420, t + .16); f2.linearRampToValueAtTime(120, t + len);
     }
     // 그르르르… 목구멍을 긁는 소리 — 물기 직전까지 차오르고, 문 뒤에 잦아들어요. 클수록 낮고 느리게 긁혀요
-    function growl(vol, big, len){
+    // now: 부르기에 대답할 때 — 누르자마자 커졌다가 멀리서 잦아들어요
+    function growl(vol, big, len, now){
       unlock(); if (!ctx) return;
       var t = ctx.currentTime + .005, e = ctx.createGain(), g = e.gain, pk = vol * .8;
-      g.setValueAtTime(.0001, t); g.exponentialRampToValueAtTime(pk * .45, t + len * .2); g.exponentialRampToValueAtTime(pk, t + len * .7); g.exponentialRampToValueAtTime(.0008, t + len);
+      g.setValueAtTime(.0001, t);
+      if (now) { g.exponentialRampToValueAtTime(pk, t + .07); g.linearRampToValueAtTime(pk * .75, t + len * .55); }
+      else { g.exponentialRampToValueAtTime(pk * .45, t + len * .2); g.exponentialRampToValueAtTime(pk, t + len * .7); }
+      g.exponentialRampToValueAtTime(.0008, t + len);
       e.connect(voice);
       // 성대가 고르지 않게 끊기며 떠는 모양: 한 번 떨 때마다 간격과 세기가 달라요
       var rat = ctx.createGain(); rat.gain.setValueAtTime(.08, t); rat.connect(e);
