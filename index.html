@@ -265,6 +265,11 @@
   body:not(.real) #arFace{display:none !important}
   #arFace svg,#arFlip svg{width:calc(var(--btn)*.4);height:calc(var(--btn)*.4)}
   #flash{pointer-events:none !important}
+  /* AR을 켜면 크롬이 몇 초 동안 맨 아래에 '전체 화면을 종료하려면…'을 띄워요(보안 안내라 웹에서는 못 꺼요) → 그동안 조작판을 그 위로 비켜 두기 */
+  #dock{transition:bottom .45s ease}
+  @media (min-height:481px) and (not ((min-aspect-ratio:1601/1000) and (min-width:1200px))){
+    body.lift #dock{bottom:calc(max(env(safe-area-inset-bottom),var(--gap)) + 78px)}
+  }
   body.fold #dock{pointer-events:none}
   body.fold #dock > *{pointer-events:auto}
   @media (min-aspect-ratio:1601/1000) and (min-width:1200px){ body.fold #dock{justify-content:flex-end;padding-bottom:max(env(safe-area-inset-bottom),var(--gap))} }
@@ -703,7 +708,7 @@
   }
   document.getElementById('foldBtn').onclick = function(){ fold(!document.body.classList.contains('fold')); };
   /* 이름표 줄이기 */
-  var infoT;
+  var infoT, liftT, liftEnd = 0;      // lift: 크롬의 전체 화면 안내를 피해 조작판을 올려 두는 동안
   function showInfo(ms){ var i = document.getElementById('info'); i.classList.remove('mini'); clearTimeout(infoT); infoT = setTimeout(function(){ i.classList.add('mini'); }, ms); }
   document.getElementById('info').addEventListener('click', function(){ if (isAR()) showInfo(5000); });
   document.getElementById('arExit').addEventListener('beforexrselect', function(e){ e.preventDefault(); });
@@ -1401,6 +1406,12 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
   // 안내 카드는 공룡이 자리를 잡거나, 화면을 누르거나, 6초가 지나면 사라져요
   var hintT = null;
   mv.addEventListener('ar-status', function(e){
+    clearTimeout(liftT);
+    if (e.detail.status === 'not-presenting') document.body.classList.remove('lift');
+    else if (document.body.classList.contains('lift') || e.detail.status === 'session-started' && /Android/i.test(navigator.userAgent)) {
+      if (e.detail.status === 'session-started') { document.body.classList.add('lift'); liftEnd = now0() + 5000; }
+      liftT = setTimeout(function(){ document.body.classList.remove('lift'); }, Math.max(0, liftEnd - now0()));
+    }
     if (e.detail.status === 'session-started') { showInfo(7000); mv.classList.remove('hint-done'); clearTimeout(hintT); hintT = setTimeout(function(){ mv.classList.add('hint-done'); }, 6000); }
     if (e.detail.status === 'object-placed' || e.detail.status === 'not-presenting') { clearTimeout(hintT); mv.classList.add('hint-done'); }
   });
