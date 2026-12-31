@@ -90,6 +90,7 @@
   .b{min-width:var(--btn);height:var(--btn);border:0;border-radius:calc(var(--radius)*.8);background:rgba(255,255,255,.95);
     box-shadow:inset 0 0 0 1.5px var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:2px;padding:0 calc(var(--gap)*.9);font-size:calc(var(--fs)*.9);font-weight:600;line-height:1.1;flex:1 1 0;transition:transform .12s,background .2s}
+  .b{word-break:keep-all}
   .b:active{transform:scale(.94)}
   .b svg{width:calc(var(--btn)*.36);height:calc(var(--btn)*.36);flex:none}
   .b.on{background:var(--accent);color:var(--accent-ink);box-shadow:none}
@@ -119,7 +120,29 @@
   model-viewer[ar-status="session-started"] .noAr,
   model-viewer[ar-status="object-placed"] .noAr{display:none !important}
   model-viewer[ar-status="session-started"] #info,
-  model-viewer[ar-status="object-placed"] #info{left:50%;transform:translateX(-50%);text-align:center;top:calc(max(env(safe-area-inset-top),var(--gap)) + 4px)}
+  model-viewer[ar-status="object-placed"] #info{left:50%;transform:translateX(-50%);text-align:center;top:var(--arTop);max-width:calc(100% - 136px);pointer-events:auto}
+  /* AR에서는 폰의 시계·배터리 줄이 화면 위에 겹쳐 보여요 → 그 아래로 내리기 */
+  model-viewer{--arTop:max(env(safe-area-inset-top),42px)}
+  #arExit{position:absolute;top:0;right:0;width:52px;height:52px;margin:var(--arTop) max(env(safe-area-inset-right),var(--gap)) 0 0;padding:0;border:0;border-radius:50%;
+    background:rgba(255,255,255,.94);color:var(--ink);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+  #arExit svg{width:26px;height:26px}
+  /* 이름표: 몇 초 뒤에는 이름만 작게. 톡 누르면 다시 자세히 */
+  model-viewer[ar-status="session-started"] #info.mini,
+  model-viewer[ar-status="object-placed"] #info.mini{padding:5px 14px;border-radius:999px}
+  model-viewer[ar-status="session-started"] #info.mini b,
+  model-viewer[ar-status="object-placed"] #info.mini b{font-size:var(--fs)}
+  model-viewer[ar-status="session-started"] #info.mini span,
+  model-viewer[ar-status="object-placed"] #info.mini span{display:none}
+  /* 조작판 접기: 셔터와 얼굴 보기만 남아요 */
+  #tipRow{align-items:center;justify-content:center;gap:var(--gap);width:100%}
+  #foldBtn{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.95);
+    font-size:var(--fs);font-weight:700;white-space:nowrap;flex:none}
+  #foldBtn::before{content:"";position:absolute;inset:-6px -6px}          /* 보이는 것보다 넓게 눌려요 */
+  #foldBtn svg{width:18px;height:18px}
+  body.fold #foldBtn{height:48px;padding:0 20px}
+  body.fold #foldBtn svg{transform:rotate(180deg)}
+  body.fold model-viewer[ar-status="session-started"] :is(#pickerWrap,#actRow,#viewRow,#sizeTip,#arFlip),
+  body.fold model-viewer[ar-status="object-placed"] :is(#pickerWrap,#actRow,#viewRow,#sizeTip,#arFlip){display:none !important}
 
   #arHint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:14px 20px;text-align:center;
     font-size:var(--fs);font-weight:600;line-height:1.5;max-width:86vw}
@@ -144,8 +167,8 @@
     #dock .b.ar{white-space:nowrap;font-size:calc(var(--fs)*.9);gap:6px;padding:0 6px}
     #dock .pair.sz {display:none}
     #pickerWrap{position:fixed;left:max(env(safe-area-inset-left),var(--gap));top:50%;transform:translateY(-50%)}
-    #picker{flex-direction:column;width:calc(var(--btn)*2.5);padding:var(--gap)}
-    .dino{flex:none;flex-direction:row;gap:8px;padding:4px 10px 4px 4px;font-size:calc(var(--fs)*.95);justify-content:flex-start}
+    #picker{flex-direction:column;width:calc(var(--btn)*2.75);padding:var(--gap)}
+    .dino{flex:none;flex-direction:row;gap:6px;padding:4px 6px 4px 4px;font-size:calc(var(--fs)*.95);justify-content:flex-start}
     .dino img{width:calc(var(--btn)*.95);max-width:none}
     #info{top:max(env(safe-area-inset-top),var(--gap));left:50%;transform:translateX(-50%);text-align:center}
   }
@@ -158,8 +181,8 @@
     #actRow{flex:6 1 0;width:auto}
     #viewRow{flex:3.4 1 0;width:auto}
     .b.ar{white-space:nowrap}
-    .dino{flex-direction:row;justify-content:center;gap:6px;padding:4px 8px}
-    .dino img{width:calc(var(--btn)*.95);max-width:none}
+    .dino{flex-direction:row;justify-content:center;gap:4px;padding:4px 5px}
+    .dino img{width:clamp(34px,calc((100vw - 90px)/6 - var(--fs)*4.1),calc(var(--btn)*.95));max-width:none}
   }
   /* 좁은 화면(휴대폰): 공룡 고르기는 서랍으로 */
   @media (max-width:699px){
@@ -242,6 +265,17 @@
   body:not(.real) #arFace{display:none !important}
   #arFace svg,#arFlip svg{width:calc(var(--btn)*.4);height:calc(var(--btn)*.4)}
   #flash{pointer-events:none !important}
+  body.fold #dock{pointer-events:none}
+  body.fold #dock > *{pointer-events:auto}
+  @media (min-aspect-ratio:1601/1000) and (min-width:1200px){ body.fold #dock{justify-content:flex-end;padding-bottom:max(env(safe-area-inset-bottom),var(--gap))} }
+  /* 폰을 눕혔을 때: 셔터·얼굴 보기·셀카를 한 줄로 (위의 X, 아래 조작판과 겹치지 않게) */
+  @media (max-height:480px){
+    model-viewer{--arTop:max(env(safe-area-inset-top),8px)}
+    #arShutter,#arFace,#arFlip{top:37%;bottom:auto;transform:translateY(-50%)}
+    #arFace{right:calc(max(env(safe-area-inset-right),var(--gap)) + var(--btn)*1.3 + 10px)}
+    #arFlip{right:calc(max(env(safe-area-inset-right),var(--gap)) + var(--btn)*2.6 + 20px)}
+    body:not(.real) #arFlip{right:calc(max(env(safe-area-inset-right),var(--gap)) + var(--btn)*1.3 + 10px)}
+  }
 
   /* ── 다모아에서 왔을 때만 보이는 것 ── */
   .dmOnly{display:none !important}
@@ -286,6 +320,7 @@
   animation-name="idle" animation-crossfade-duration="350" autoplay>
 
   <button slot="ar-button" hidden></button>
+  <button slot="exit-webxr-ar-button" id="arExit" aria-label="AR 끝내기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div slot="ar-prompt" hidden></div>
 
   <div id="ui">
@@ -344,7 +379,10 @@
         <button class="b dmOnly noAr noPhoto" id="selfieBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>셀카 찍기</button>
         <button class="b ar noAr noPhoto" id="arBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9z"/><path d="M12 11l8-4.5M12 11v9M12 11L4 6.5"/></svg><span id="arLabel">AR로 보기</span></button>
       </div>
-      <div id="sizeTip" class="arOnly card" style="padding:6px 12px"></div>
+      <div id="tipRow" class="arOnly">
+        <div id="sizeTip" class="card" style="padding:6px 12px"></div>
+        <button id="foldBtn" class="card" aria-expanded="true" aria-controls="actRow viewRow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg><span>접기</span></button>
+      </div>
     </div>
   </div>
 </model-viewer>
@@ -523,6 +561,7 @@
     mv.src = 'models/' + d.file + '.glb' + (d.ver || '');
     applyScale();
     closePicker();
+    showInfo(7000);
     Roar.purr(bigness());                                    // 모습이 보일 때까지 작게 그르르르
   }
   // 다른 공룡 파일도 하나씩 미리 받아 둬요 (데이터를 아끼는 중이거나 휴대폰 데이터일 때는 고를 때만)
@@ -657,6 +696,18 @@
     };
   });
 
+  /* 조작판 접기·펴기 (AR에서만). AR을 새로 켜면 펴진 채로, 사진을 저장하고 돌아오면 하던 그대로 */
+  function fold(on){
+    document.body.classList.toggle('fold', on); if (on) closePicker();
+    var f = document.getElementById('foldBtn'); f.setAttribute('aria-expanded', !on); f.querySelector('span').textContent = on ? '단추 보기' : '접기';
+  }
+  document.getElementById('foldBtn').onclick = function(){ fold(!document.body.classList.contains('fold')); };
+  /* 이름표 줄이기 */
+  var infoT;
+  function showInfo(ms){ var i = document.getElementById('info'); i.classList.remove('mini'); clearTimeout(infoT); infoT = setTimeout(function(){ i.classList.add('mini'); }, ms); }
+  document.getElementById('info').addEventListener('click', function(){ if (isAR()) showInfo(5000); });
+  document.getElementById('arExit').addEventListener('beforexrselect', function(e){ e.preventDefault(); });
+
   /* AR 화면에서 버튼을 눌러도 공룡이 그쪽으로 옮겨 가지 않게 */
   document.getElementById('dock').addEventListener('beforexrselect', function(e){ e.preventDefault(); });
   ['info','shotPop','arShutter','arFlip','arFace','toast','dmCover'].forEach(function(id){ document.getElementById(id).addEventListener('beforexrselect', function(e){ e.preventDefault(); }); });
@@ -670,7 +721,7 @@
   document.getElementById('arBtn').onclick = function(){
     Roar.unlock(); resume = null;
     if (mv.canActivateAR) {
-      unrotate();
+      unrotate(); fold(false);
       sizeMode = 'real';        // 처음부터 진짜 크기로, 저 멀리서 걸어와요
       applyScale();
       mv.activateAR();
@@ -1350,7 +1401,7 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
   // 안내 카드는 공룡이 자리를 잡거나, 화면을 누르거나, 6초가 지나면 사라져요
   var hintT = null;
   mv.addEventListener('ar-status', function(e){
-    if (e.detail.status === 'session-started') { mv.classList.remove('hint-done'); clearTimeout(hintT); hintT = setTimeout(function(){ mv.classList.add('hint-done'); }, 6000); }
+    if (e.detail.status === 'session-started') { showInfo(7000); mv.classList.remove('hint-done'); clearTimeout(hintT); hintT = setTimeout(function(){ mv.classList.add('hint-done'); }, 6000); }
     if (e.detail.status === 'object-placed' || e.detail.status === 'not-presenting') { clearTimeout(hintT); mv.classList.add('hint-done'); }
   });
   document.getElementById('dock').addEventListener('click', function(){ if (isAR()) mv.classList.add('hint-done'); });
