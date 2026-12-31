@@ -420,7 +420,7 @@
   // walk: 걸어오기 — ts 빠르기, v 동작이 원래 빠르기일 때 나아가는 속도(m/s), far 얼마나 멀리서 오나(m), drop 발이 뜨는 동작이면 그만큼 내리기(m)
   // beats: 동작마다 소리·진동이 날 순간(초) — step 발 닿기, tail 꼬리가 가장 빠를 때, snap 입 닫기, butt 박치기, rip 풀 뜯기, chew 턱을 다물 때. per가 있으면 그 간격으로 되풀이
   // edge: at·turn대로 섰을 때 가장 먼 발끝까지의 거리(m). 방이 그보다 좁으면 room대로 서요 — turn 몸 돌리기(도), side 옆으로(m, +오른쪽), back 서는 점에서 가장 먼 발끝까지(m)
-  // near(얼굴 보기): b 굽히는 등뼈·목뼈(몸통→머리), h 머리뼈, m 주둥이 뼈, y 얼굴 높이(m), d 나와의 거리(m), p 모두 합쳐 굽히는 각도, dip 주둥이가 처지는 각도, l 정면에서 비스듬히 보는 각도, o 옆으로(m)
+  // near(얼굴 보기): b 굽히는 등뼈·목뼈(몸통→머리), h 머리뼈, m 주둥이 뼈, y 얼굴 높이(m), d 나와의 거리(m), p 모두 합쳐 굽히는 각도, dip 주둥이가 처지는 각도, l 정면에서 비스듬히 보는 각도, o 옆으로(m), lo 폰을 낮출 때 얼굴이 내려갈 수 있는 가장 낮은 높이(m, 없으면 y의 0.6배)
   // tight: 방이 r미터보다 좁을 때, min: 서는 점이 나와 이보다 가까워지지 않게, ff: 바닥을 톡 누르면 그 점에 오는 앞발(모델 좌표), tapTurn: 그때 몸 돌리기(네발 공룡은 가까운 앞발이 먼 앞발을 가려요)
   // moves: 동작 버튼(최대 4개) — once: 한 번만 하고 원래 동작으로, pingpong: 앞뒤로 오가며 반복
   var DINOS = [
@@ -442,7 +442,7 @@
       beats:{'Walk':{per:1.208, step:[.59,1.14]}, 'Run':{per:.833, step:[.1,.62]}, 'TailWhip':{tail:[.79]}},
       moves:[{k:'idle',label:'가만히',clip:'IdleA'},{k:'walk',label:'걷기',clip:'Walk'},{k:'run',label:'달리기',clip:'Run'},{k:'tail',label:'꼬리 치기',clip:'TailWhip',once:true}],
       roar:{clip:'Roar', once:true, delay:0.3}},
-    {id:'Velociraptor', near:{b:['Neck_1_06','Neck_2_07','Neck_3_08'], h:'Head_09', m:'Jaw_2_end_016', y:.88, d:1.25, p:-10, dip:0, l:30},
+    {id:'Velociraptor', near:{b:['Neck_1_06','Neck_2_07','Neck_3_08'], h:'Head_09', m:'Jaw_2_end_016', y:.88, lo:.8, d:1.25, p:-10, dip:0, l:30},
       name:'벨로키랍토르', short:'랍토르', fact:'고기를 먹어요 · 몸길이 약 2m', real:2, desk:0.24, voice:'raptor',
       stand:[0,0], edge:2.2, room:{turn:35, side:0, back:.3}, min:1.2, ff:[0,.1], at:1.9, turn:35, heavy:1, head:[0,.88,.62], hl:.34, foot:[.2,0,-.07], box:[-.27,.31,.96,-1.06,.8], tall:.96, walk:{clip:'Walk', ts:1, v:1.25, far:6},
       beats:{'Walk':{per:1.29, step:[.48,1.15]}, 'Sprint':{per:1, step:[.38,.88]}, 'Bite_01':{growl:[.12,1.14], glen:[1,.75], snap:[1.08]}},
@@ -767,7 +767,7 @@
   function place(quick, face){
     face = !!face && sizeMode === 'real';
     document.getElementById('replaceBtn').classList.remove('on');
-    gen++; arMode = { size: sizeMode, face: !!face && sizeMode === 'real' }; bow.on = !!face; bow.go = null; bow.w = bow.p = 0; bow.want = false; bow.move = bow.mix = null; bow.off = 0;
+    gen++; arMode = { size: sizeMode, face: !!face && sizeMode === 'real' }; bow.on = !!face; bow.go = null; bow.w = bow.p = 0; bow.want = false; bow.move = bow.mix = null; bow.off = bow.dy = 0; bow.up = false;
     faceLabel();
     unrotate();
     mv.classList.remove('too-close');
@@ -788,7 +788,7 @@
   /* ── 얼굴 보기 ─────────────────
      진짜 크기에서 얼굴을 찍으려고 폰을 천장으로 들면 바닥이 안 보여 폰이 위치를 잃어요.
      그래서 공룡이 옆으로 걸어와 등과 목을 굽혀 얼굴을 눈앞으로 내려 줘요. 동작(숨쉬기·울음·물기)은 그 위에 그대로 얹혀요. */
-  var bow = { on:false, w:0, p:0, go:null, want:false, move:null, mix:null, off:0, gz:null, last:0, saved:[], bones:null, of:null };
+  var bow = { on:false, w:0, p:0, go:null, want:false, move:null, mix:null, off:0, gz:null, dy:0, up:false, last:0, saved:[], bones:null, of:null };
   function bowBones(sc){
     // 공룡을 바꿨다 돌아오면 모델이 새로 만들어져요. 기억해 둔 뼈가 지금 무대 위의 것인지 꼭 확인해요
     var on = bow.bones && bow.bones.h; while (on && on !== sc) on = on.parent;
@@ -818,7 +818,7 @@
     var fw = V.clone().set(Math.sin(f), 0, Math.cos(f)).applyQuaternion(go.q);
     for (var i = 0; i < k; i++) {
       var y = -go.yaw * w * (i + 1) / k, ax = up.clone().cross(fw.clone().applyQuaternion(Q.clone().setFromAxisAngle(up, y))).normalize();
-      twist(B.b[i], Q.clone().setFromAxisAngle(ax, n.p * Math.PI / 180 / k * w).multiply(Q.clone().setFromAxisAngle(up, -go.yaw * w / k)));
+      twist(B.b[i], Q.clone().setFromAxisAngle(ax, n.p * (go.pk == null ? 1 : go.pk) * Math.PI / 180 / k * w).multiply(Q.clone().setFromAxisAngle(up, -go.yaw * w / k)));
     }
     function tip(o){ o.updateWorldMatrix(false, false); return V.clone().setFromMatrixPosition(o.matrixWorld); }
     function sync(){ all[0].updateMatrixWorld(true); }
@@ -882,7 +882,7 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
     bowHook(sc); unbend(sc); if (!bowBones(sc)) { bow.on = false; return; }
     var hit = faceHere(sc, x, z, psi, cx, cz, dx, dz, base), to = hit ? null : faceSpot(sc, cx, cz, dx, dz, Floor.room(cx, cz, dx, dz), base);
     putAt(ar, sc, x, y, z, psi, 1); sc.updateMatrixWorld(true);
-    var old = bow.go && bow.p > .15 ? bow.go : null; bow.go = hit ? hit.go : to.go; bow.go.at.y = y + bow.go.y; bow.move = null; bow.mix = null;
+    var old = bow.go && bow.p > .15 ? bow.go : null; bow.go = hit ? hit.go : to.go; bow.go.at.y = y + bow.go.y + bow.dy; bow.move = null; bow.mix = null;
     if (!old) bow.p = 0;
     else {
       bow.mix = { t: now0(), ms: to ? Math.min(2300, 1000 + 170 * Math.hypot(to.x - x, to.z - z)) : 900, at0: old.at.clone(), look0: old.look.clone(), yaw0: old.yaw, at1: bow.go.at.clone(), yaw1: bow.go.yaw };
@@ -895,18 +895,40 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
     }
   }
   // 얼굴 보기를 한 장면씩 진행. 폰이 위치를 잃은 동안(__lost)에도 똑같이 불러요
+  // 위아래로 따라오기: 폰이 보는 높이로 얼굴을 올리고 내려요. 목이 닿는 데까지만(위는 서 있을 때의 얼굴 높이, 아래는 턱이 바닥에 닿기 전)
+  function follow(sc, p, fwd, floor, dt, hey){
+    var g = bow.go, n = cur.near, V, B;
+    if (!cur.hiY) {
+      if (!(B = bowBones(sc))) return;
+      unbend(sc); sc.updateMatrixWorld(true); V = B.h.getWorldPosition(sc.position.clone()).lerp(B.m.getWorldPosition(sc.position.clone()), .45);
+      cur.hiY = Math.max(n.y + .01, (V.y - sc.scenePivot.position.y) * .92);
+    }
+    var fy = floor !== null ? floor : sc.scenePivot.position.y, ud = Math.hypot(p[0] - g.at.x, p[2] - g.at.z), sl = Math.max(-1, Math.min(1, fwd[1] / Math.max(.05, Math.hypot(fwd[0], fwd[2]))));
+    var aim = p[1] - fy + sl * ud + n.y - 1.4, lo = n.lo || n.y * .6, to = Math.max(lo, Math.min(cur.hiY, aim)) - n.y, e = to - bow.dy;
+    if (hey && aim > cur.hiY + ud * .35) toast('얼굴이 내려와요.<br>폰을 천천히 내려 보세요!');           // 목이 닿는 데보다 훨씬 위를 보며 눌렀을 때
+    if (bow.on) {
+      if (bow.p < .1) bow.dy = to;                                    // 처음 숙일 때는 바로 그 높이로
+      else {
+        if (Math.abs(e) > ud * .1) bow.up = true; else if (Math.abs(e) < ud * .02) bow.up = false;      // 손이 조금 떨리는 정도로는 안 움직여요
+        if (bow.up) bow.dy += e * Math.min(1, dt * 2.6);
+      }
+    }
+    g.pk = bow.dy > 0 ? Math.max(.15, 1 - bow.dy / (cur.hiY - n.y)) : 1 + (n.p > 0 ? 42 / n.p : 0) * Math.min(1.4, -bow.dy / (n.y - lo));      // 높이 들수록 등을 덜, 낮출수록 더 굽혀요
+  }
   function bowTick(ar, sc, p, fwd, top, floor, now, lost){
     var pv = sc.scenePivot, dt = Math.min(.3, (now - bow.last) / 1000); bow.last = now;
+    var hey = false;
     if (bow.want) {
       bow.want = false; var gx = fwd[0], gz = fwd[2], L = Math.hypot(gx, gz);
       if (L < .25) { var sg = fwd[1] < 0 ? 1 : -1; gx = top[0] * sg; gz = top[2] * sg; L = Math.hypot(gx, gz) || 1; }     // 거의 위·아래를 보고 있으면 폰 윗변 쪽
       faceNow(ar, sc, p[0], p[2], gx / L, gz / L); bow.off = 0;
-      if (bow.on && bow.p < .5 && fwd[1] > .3) toast('얼굴이 눈높이로 내려와요.<br>폰을 천천히 내려 보세요!');                                 // 천장 쪽을 올려다보며 눌렀을 때
+      hey = true;
     }
     if (!bow.go) return;
+    follow(sc, p, fwd, floor, dt, hey);
     if (!(bow.move && now - bow.move.t < bow.move.ms - 1100)) bow.p = Math.max(0, Math.min(1, bow.p + (bow.on ? dt : -dt) / 1.2));   // 멀리 옮길 때는 목이 머리 위로 지나간 다음에 숙여요
     bow.w = ease(bow.p); bow.go.q = pv.quaternion;
-    if (floor !== null) bow.go.at.y += (floor + bow.go.y - bow.go.at.y) * .12;
+    if (floor !== null) bow.go.at.y += (floor + bow.go.y + bow.dy - bow.go.at.y) * Math.min(1, dt * 7);
     var mo = bow.move;
     if (mo) {
       var mu = Math.min(1, (now - mo.t) / mo.ms), me = mu * mu * (3 - 2 * mu);
@@ -940,7 +962,7 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
   // 위치를 잃은 동안에는 세상을 통째로 돌려 그리므로(__lost), 얼굴이 갈 자리와 볼 쪽도 같이 돌려요
   function goNow(sc){
     var g = bow.go, q = sc.quaternion; if (Math.abs(q.w) > .999999 && sc.position.lengthSq() < 1e-9) return g;
-    return { q: g.q.clone().premultiply(q), yaw: g.yaw, y: g.y, at: g.at.clone().applyQuaternion(q).add(sc.position), look: g.look.clone().applyQuaternion(q), up: g.at.clone().set(0, 1, 0).applyQuaternion(q) };
+    return { q: g.q.clone().premultiply(q), yaw: g.yaw, pk: g.pk, y: g.y, at: g.at.clone().applyQuaternion(q).add(sc.position), look: g.look.clone().applyQuaternion(q), up: g.at.clone().set(0, 1, 0).applyQuaternion(q) };
   }
   function bowHook(sc){
     if (sc.__bow) return; sc.__bow = true;
@@ -1085,7 +1107,7 @@ twist(B.h, Q.clone().setFromUnitVectors(d, go.look).slerp(Q.clone().set(0, 0, 0,
     var p = mv3(k.p); putAt(ar, sc, p[0], p[1], p[2], k.psi - th, k.k);
     if (k.go) {
       var g = k.go, a = mv3([g.at.x, g.at.y, g.at.z]), l = g.look; bowHook(sc);
-      g.at.set(a[0], a[1], a[2]); l.set(l.x * C + l.z * N, l.y, -l.x * N + l.z * C); g.q = sc.scenePivot.quaternion; bow.go = g; bow.p = bow.w = 1; bow.last = now0();
+      g.at.set(a[0], a[1], a[2]); l.set(l.x * C + l.z * N, l.y, -l.x * N + l.z * C); g.q = sc.scenePivot.quaternion; bow.go = g; bow.p = bow.w = 1; bow.last = now0(); bow.dy = g.at.y - p[1] - g.y;
     }
     stayY = { y: p[1], t: now0() };
     return k.go ? [k.go.at.x, k.go.at.z] : [p[0], p[2]];
